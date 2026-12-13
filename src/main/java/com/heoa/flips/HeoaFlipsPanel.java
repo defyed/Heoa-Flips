@@ -31,7 +31,8 @@ public class HeoaFlipsPanel extends PluginPanel
 
     public HeoaFlipsPanel()
     {
-        super(new BorderLayout(8, 8));
+        super(false);
+        setLayout(new BorderLayout(8, 8));
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         setPreferredSize(new Dimension(320, 500));
 
