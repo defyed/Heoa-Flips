@@ -62,6 +62,117 @@ public final class MarketTrendAnalyzer
         return Collections.unmodifiableMap(signals);
     }
 
+
+    public synchronized void seedFiveMinuteHistory(int itemId, java.util.List<MarketHistoryPoint> points)
+    {
+        seedHistory(fiveMinute, itemId, points, 300L, 600L, FIVE_MINUTE_HISTORY);
+    }
+
+    public synchronized void seedHourlyHistory(int itemId, java.util.List<MarketHistoryPoint> points)
+    {
+        seedHistory(hourly, itemId, points, 3600L, 7200L, HOURLY_HISTORY);
+    }
+
+    private static void seedHistory(Map<Integer, Deque<MarketVolumeObservation>> history,
+                                    int itemId, java.util.List<MarketHistoryPoint> points,
+                                    long bucketSeconds, long maximumGapSeconds, int maximumSamples)
+    {
+        if (itemId <= 0 || points == null || points.size() < 2)
+        {
+            return;
+        }
+        java.util.List<MarketHistoryPoint> sorted = new java.util.ArrayList<>(points);
+        sorted.sort(java.util.Comparator.comparingLong(MarketHistoryPoint::getTimestamp));
+        long priorTimestamp = -1L;
+        long largestGap = 0L;
+        for (MarketHistoryPoint point : sorted)
+        {
+            if (priorTimestamp >= 0L && point.getTimestamp() > priorTimestamp)
+            {
+                largestGap = Math.max(largestGap, point.getTimestamp() - priorTimestamp);
+            }
+            priorTimestamp = point.getTimestamp();
+        }
+        if (largestGap > maximumGapSeconds)
+        {
+            return;
+        }
+
+        java.util.Map<Long, HistoryAggregate> grouped = new java.util.TreeMap<>();
+        for (MarketHistoryPoint point : sorted)
+        {
+            if (point.getTimestamp() <= 0L)
+            {
+                continue;
+            }
+            long bucket = (point.getTimestamp() / bucketSeconds) * bucketSeconds;
+            HistoryAggregate aggregate = grouped.computeIfAbsent(bucket, ignored -> new HistoryAggregate());
+            aggregate.add(point);
+        }
+
+        java.util.Map<Long, MarketVolumeObservation> merged = new java.util.TreeMap<>();
+        for (Map.Entry<Long, HistoryAggregate> entry : grouped.entrySet())
+        {
+            merged.put(entry.getKey(), entry.getValue().toObservation(itemId, entry.getKey()));
+        }
+        Deque<MarketVolumeObservation> existing = history.get(itemId);
+        if (existing != null)
+        {
+            for (MarketVolumeObservation observation : existing)
+            {
+                merged.put(observation.getTimestamp(), observation);
+            }
+        }
+        Deque<MarketVolumeObservation> replacement = new ArrayDeque<>();
+        int skip = Math.max(0, merged.size() - maximumSamples);
+        int index = 0;
+        for (MarketVolumeObservation observation : merged.values())
+        {
+            if (index++ >= skip)
+            {
+                replacement.addLast(observation);
+            }
+        }
+        history.put(itemId, replacement);
+    }
+
+    private static final class HistoryAggregate
+    {
+        private java.math.BigDecimal highTotal = java.math.BigDecimal.ZERO;
+        private java.math.BigDecimal lowTotal = java.math.BigDecimal.ZERO;
+        private int highCount;
+        private int lowCount;
+        private long highVolume;
+        private long lowVolume;
+
+        private void add(MarketHistoryPoint point)
+        {
+            if (point.getAverageHighPrice() != null)
+            {
+                highTotal = highTotal.add(point.getAverageHighPrice());
+                highCount++;
+            }
+            if (point.getAverageLowPrice() != null)
+            {
+                lowTotal = lowTotal.add(point.getAverageLowPrice());
+                lowCount++;
+            }
+            long high = point.getHighPriceVolume() == null ? 0L : Math.max(0L, point.getHighPriceVolume());
+            long low = point.getLowPriceVolume() == null ? 0L : Math.max(0L, point.getLowPriceVolume());
+            highVolume = safeAdd(highVolume, high);
+            lowVolume = safeAdd(lowVolume, low);
+        }
+
+        private MarketVolumeObservation toObservation(int itemId, long timestamp)
+        {
+            java.math.BigDecimal high = highCount == 0 ? null
+                : highTotal.divide(java.math.BigDecimal.valueOf(highCount), java.math.MathContext.DECIMAL64);
+            java.math.BigDecimal low = lowCount == 0 ? null
+                : lowTotal.divide(java.math.BigDecimal.valueOf(lowCount), java.math.MathContext.DECIMAL64);
+            return new MarketVolumeObservation(itemId, timestamp, high, low, highVolume, lowVolume);
+        }
+    }
+
     public synchronized void clear()
     {
         fiveMinute.clear();
