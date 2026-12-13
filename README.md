@@ -68,4 +68,4 @@ No profit claims are made. Recommendations must be evaluated in paper-trading mo
 
 ## License
 
-A permissive license will be selected before public distribution. Third-party data and RuneLite remain subject to their own terms and policies.
+BSD 2-Clause. Third-party data and RuneLite remain subject to their own terms and policies.
