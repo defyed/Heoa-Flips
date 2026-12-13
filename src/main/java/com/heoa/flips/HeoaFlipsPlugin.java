@@ -69,6 +69,7 @@ public class HeoaFlipsPlugin extends Plugin
 
     private final GeFillTracker fillTracker = new GeFillTracker();
     private final ProfitLossTracker profitLossTracker = new ProfitLossTracker();
+    private final BuyLimitTracker buyLimitTracker = new BuyLimitTracker();
     private final MarketActivityAnalyzer activityAnalyzer = new MarketActivityAnalyzer();
     private final MarketTrendAnalyzer trendAnalyzer = new MarketTrendAnalyzer();
     private final OwnedItemTracker ownedItemTracker = new OwnedItemTracker();
@@ -100,6 +101,7 @@ public class HeoaFlipsPlugin extends Plugin
     {
         fillTracker.clear();
         profitLossTracker.clear();
+        buyLimitTracker.clear();
         activityAnalyzer.clear();
         trendAnalyzer.clear();
         trendSignals = Collections.emptyMap();
@@ -224,6 +226,10 @@ public class HeoaFlipsPlugin extends Plugin
         if (fill != null)
         {
             profitLossTracker.record(fill);
+            if (fill.getSide() == GeFillTracker.Side.BUY)
+            {
+                buyLimitTracker.record(fill.getItemId(), fill.getQuantity(), fill.getObservedAtEpochMillis());
+            }
             saveLedger();
             refreshProfitLoss();
             recentFills.addLast(fill);
@@ -361,6 +367,7 @@ public class HeoaFlipsPlugin extends Plugin
             saveLedger();
             loadedLedgerAccount = null;
             profitLossTracker.clear();
+            buyLimitTracker.clear();
             ignoredRiskItems.clear();
             ownedItemTracker.clear();
             ownedContainersSeeded = false;
@@ -410,7 +417,30 @@ public class HeoaFlipsPlugin extends Plugin
                 }
             }
         }
-        currentPanel.setCapitalSnapshot(availableGp, freeSlots, ownedItemTracker.hasBankSnapshot());
+        Map<Integer, Long> pendingBuys = new java.util.HashMap<>();
+        if (offers != null)
+        {
+            for (GrandExchangeOffer offer : offers)
+            {
+                if (offer != null && offer.getState() == GrandExchangeOfferState.BUYING
+                    && offer.getItemId() > 0)
+                {
+                    long remaining = Math.max(0, offer.getTotalQuantity() - offer.getQuantitySold());
+                    pendingBuys.merge(offer.getItemId(), remaining,
+                        (left, right) -> Long.MAX_VALUE - left < right ? Long.MAX_VALUE : left + right);
+                }
+            }
+        }
+        long now = System.currentTimeMillis();
+        Map<Integer, Integer> remainingLimits = new java.util.HashMap<>();
+        for (ItemMetadata item : metadata.values())
+        {
+            long remaining = buyLimitTracker.getRemainingAllowance(item.getBuyLimit(), item.getId(),
+                pendingBuys.getOrDefault(item.getId(), 0L), now);
+            remainingLimits.put(item.getId(), (int) Math.min(Integer.MAX_VALUE, remaining));
+        }
+        currentPanel.setCapitalSnapshot(availableGp, freeSlots, ownedItemTracker.hasBankSnapshot(),
+            remainingLimits, buyLimitTracker.isHistoryReady(now));
     }
 
     private void ensureLedgerLoaded()
@@ -426,10 +456,22 @@ public class HeoaFlipsPlugin extends Plugin
         }
         saveLedger();
         profitLossTracker.clear();
+        buyLimitTracker.clear();
         String safeAccount = account.toLowerCase(java.util.Locale.ROOT)
             .replaceAll("[^a-z0-9_-]", "_");
         File ledger = new File(new File(System.getProperty("user.home"), ".runelite/heoa-flips"),
             "ledger_" + safeAccount + ".properties");
+        File buyLimitFile = new File(new File(System.getProperty("user.home"), ".runelite/heoa-flips"),
+            "buy_limits_" + safeAccount + ".properties");
+        try
+        {
+            buyLimitTracker.loadFrom(buyLimitFile, System.currentTimeMillis());
+        }
+        catch (IOException ex)
+        {
+            System.err.println("Steezy Flips: could not read local buy-limit history: " + ex.getMessage());
+            buyLimitTracker.startTracking(System.currentTimeMillis());
+        }
         try
         {
             if (ledger.isFile())
@@ -446,6 +488,7 @@ public class HeoaFlipsPlugin extends Plugin
             System.err.println("Heoa-Flips: could not read local ledger: " + ex.getMessage());
         }
         loadedLedgerAccount = account;
+        saveLedger();
         refreshProfitLoss();
     }
 
@@ -465,7 +508,17 @@ public class HeoaFlipsPlugin extends Plugin
         }
         catch (IOException ex)
         {
-            System.err.println("Heoa-Flips: could not save local ledger: " + ex.getMessage());
+            System.err.println("Steezy Flips: could not save local profit ledger: " + ex.getMessage());
+        }
+        File buyLimitFile = new File(new File(System.getProperty("user.home"), ".runelite/heoa-flips"),
+            "buy_limits_" + safeAccount + ".properties");
+        try
+        {
+            buyLimitTracker.saveTo(buyLimitFile);
+        }
+        catch (IOException ex)
+        {
+            System.err.println("Steezy Flips: could not save local buy-limit history: " + ex.getMessage());
         }
     }
 
