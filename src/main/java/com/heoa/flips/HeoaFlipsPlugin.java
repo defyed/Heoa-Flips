@@ -120,6 +120,7 @@ public class HeoaFlipsPlugin extends Plugin
     private String loadedLedgerAccount;
     private volatile QuickSetTrade activeQuickSetTrade;
     private int preparedSearchItemId = -1;
+    private volatile boolean quickEntryReady;
     private GeRecommendationOverlay geRecommendationOverlay;
     private final Map<Integer, String> activeOfferIdentities = new java.util.HashMap<>();
     private final Map<Integer, Long> activeOfferFirstSeenMillis = new java.util.HashMap<>();
@@ -135,7 +136,7 @@ public class HeoaFlipsPlugin extends Plugin
         @Override
         public void keyPressed(KeyEvent event)
         {
-            if (config.quickEntryHotkey().matches(event))
+            if (config.quickEntryHotkey().matches(event) && quickEntryReady)
             {
                 event.consume();
                 clientThread.invokeLater(HeoaFlipsPlugin.this::pasteSuggestedPriceIntoGeInput);
@@ -407,6 +408,7 @@ public class HeoaFlipsPlugin extends Plugin
     {
         ensureLedgerLoaded();
         prepareRecommendationSearch();
+        updateQuickEntryReady();
         if (!ownedContainersSeeded && client.getGameState() == GameState.LOGGED_IN)
         {
             seedOwnedContainers();
@@ -423,6 +425,30 @@ public class HeoaFlipsPlugin extends Plugin
             refreshOwnedItemReviews();
             refreshCapitalSnapshot();
         }
+    }
+
+    private void updateQuickEntryReady()
+    {
+        QuickSetTrade trade = activeQuickSetTrade;
+        if (trade == null)
+        {
+            quickEntryReady = false;
+            return;
+        }
+        long now = System.currentTimeMillis() / 1000L;
+        Widget geRoot = client.getWidget(InterfaceID.GeOffers.UNIVERSE);
+        Widget inputPrompt = client.getWidget(InterfaceID.Chatbox.MES_LAYER);
+        Widget searchResults = client.getWidget(InterfaceID.Chatbox.MES_LAYER_SCROLLCONTENTS);
+        Widget chatInput = client.getWidget(InterfaceID.Chatbox.INPUT);
+        boolean itemSearchOpen = searchResults != null && !searchResults.isHidden();
+        quickEntryReady = trade.getObservedAtEpochSeconds() > 0L
+            && now >= trade.getObservedAtEpochSeconds()
+            && now - trade.getObservedAtEpochSeconds() <= 180L
+            && geRoot != null && !geRoot.isHidden()
+            && inputPrompt != null && !inputPrompt.isHidden()
+            && chatInput != null && !chatInput.isHidden()
+            && !itemSearchOpen
+            && client.getVarpValue(VarPlayer.CURRENT_GE_ITEM) == trade.getItemId();
     }
 
     private void prepareRecommendationSearch()
