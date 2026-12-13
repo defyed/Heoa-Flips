@@ -36,7 +36,7 @@ Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated
 - Inventory and equipped items are tracked locally; bank contents are added when RuneLite reports the bank container. The panel estimates potential liquidation value after GE tax only when the sell-side reference is fresh. A bank snapshot is labelled with its age.
 - No account identifier or offer history is uploaded; fill records are currently kept in memory and cleared when the plugin stops.
 
-This is an early development build. It has not yet been tested inside the user's RuneLite/Jagex Launcher setup. Do not treat it as a finished or profitable trading system.
+This is an early development build. It has not yet been tested inside a RuneLite game session. The repository includes a local development launcher and Windows batch file; the test bundle launches the official RuneLite client separately with a dedicated `heoa-test` profile. It is not a Jagex Launcher or Plugin Hub installation. Do not treat it as a finished or profitable trading system.
 
 ## Product principles
 
@@ -83,7 +83,7 @@ The RuneLite integration is a read-only research companion. It must not automate
 
 ## Development and verification
 
-Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds package a test plugin JAR as a downloadable GitHub Actions artifact; the JAR is not yet a one-click RuneLite installation. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
+Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds run the tests and package a local RuneLite development bundle as a downloadable GitHub Actions artifact. On Windows, extract the artifact and run `Run-Heoa-Flips-Test.bat`; a 64-bit Java JDK 11 or newer must be installed. This opens a separate official RuneLite development client and does not alter the Jagex Launcher installation. The first in-game session is still required to verify plugin loading, market requests, and UI behavior. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
 
 No profit claims are made. Recommendations must be evaluated in paper-trading mode against actual outcomes before being treated as actionable.
 
