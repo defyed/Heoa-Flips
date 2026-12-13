@@ -51,6 +51,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JTextArea output = new JTextArea();
     private final JTextArea fillsOutput = new JTextArea();
     private final JTextArea offersOutput = new JTextArea();
+    private final JTextArea ownedOutput = new JTextArea();
     private final JButton refreshButton = new JButton("Refresh market data");
     private Runnable refreshAction = () -> { };
     private BiConsumer<Integer, String> historyAction = (itemId, lookback) -> { };
@@ -83,6 +84,12 @@ public class HeoaFlipsPanel extends PluginPanel
         offersOutput.setWrapStyleWord(true);
         offersOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
         offersOutput.setText("No active GE offers detected.\nOffer reviews update from your live client state.");
+
+        ownedOutput.setEditable(false);
+        ownedOutput.setLineWrap(true);
+        ownedOutput.setWrapStyleWord(true);
+        ownedOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
+        ownedOutput.setText("Inventory and equipment holdings will appear here.\\nBank holdings appear after the bank container is observed.");
 
         scannerRows.setLayout(new BoxLayout(scannerRows, BoxLayout.Y_AXIS));
         scannerRows.setBorder(BorderFactory.createEmptyBorder(4, 2, 4, 2));
@@ -132,6 +139,10 @@ public class HeoaFlipsPanel extends PluginPanel
         offersScroll.setBorder(BorderFactory.createTitledBorder("Your active GE offer reviews"));
         offersScroll.setPreferredSize(new Dimension(300, 150));
 
+        JScrollPane ownedScroll = new JScrollPane(ownedOutput);
+        ownedScroll.setBorder(BorderFactory.createTitledBorder("Your owned item review"));
+        ownedScroll.setPreferredSize(new Dimension(300, 190));
+
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.add(scannerScroll);
@@ -139,6 +150,8 @@ public class HeoaFlipsPanel extends PluginPanel
         content.add(marketScroll);
         content.add(Box.createVerticalStrut(8));
         content.add(offersScroll);
+        content.add(Box.createVerticalStrut(8));
+        content.add(ownedScroll);
         content.add(Box.createVerticalStrut(8));
         content.add(fillsScroll);
 
@@ -534,6 +547,54 @@ public class HeoaFlipsPanel extends PluginPanel
         {
             status.setText("Clipboard is unavailable. Please enter the displayed value manually.");
         }
+    }
+
+    public void showOwnedItems(List<OwnedItemReview> items, boolean bankSnapshotLoaded,
+                               long bankSnapshotAtMillis)
+    {
+        List<OwnedItemReview> safeItems = items == null ? Collections.emptyList() : items;
+        StringBuilder text = new StringBuilder();
+        if (bankSnapshotLoaded && bankSnapshotAtMillis > 0L)
+        {
+            long ageMinutes = Math.max(0L, (System.currentTimeMillis() - bankSnapshotAtMillis) / 60000L);
+            text.append("Last bank snapshot: ").append(ageMinutes).append("m ago\\n");
+        }
+        else
+        {
+            text.append("Bank snapshot: not observed yet (open bank to load holdings).\\n");
+        }
+
+        if (safeItems.isEmpty())
+        {
+            text.append("No inventory, equipment, or bank items currently tracked.");
+        }
+        else
+        {
+            int count = Math.min(25, safeItems.size());
+            for (int i = 0; i < count; i++)
+            {
+                OwnedItemReview item = safeItems.get(i);
+                text.append(item.getItemName()).append(" x").append(item.getQuantity()).append("\\n")
+                    .append("  Sell ref: ").append(item.getSellReferencePrice() == null
+                        ? "no fresh data" : formatPrice(item.getSellReferencePrice()))
+                    .append(" | est. net total: ").append(item.getEstimatedNetValue() == null
+                        ? "unavailable" : formatPrice(item.getEstimatedNetValue()))
+                    .append(" | age: ").append(item.getDataAgeSeconds() == Long.MAX_VALUE
+                        ? "unknown" : formatAge(item.getDataAgeSeconds())).append("\\n");
+            }
+            if (safeItems.size() > count)
+            {
+                text.append("Showing ").append(count).append(" of ").append(safeItems.size())
+                    .append(" tracked item types.\\n");
+            }
+        }
+        text.append("\\nValues are rough liquidation estimates after GE tax, not profit or guaranteed sale proceeds.");
+        final String rendered = text.toString();
+        SwingUtilities.invokeLater(() ->
+        {
+            ownedOutput.setText(rendered);
+            ownedOutput.setCaretPosition(0);
+        });
     }
 
     public void showActiveOffers(List<ActiveOfferReview> offers)
