@@ -42,7 +42,7 @@ public class MarketActivityAnalyzerTest
         MarketActivityAnalyzer analyzer = new MarketActivityAnalyzer();
         for (int i = 0; i < 6; i++)
         {
-            analyzer.observe(bucket(100L + i, 100L, 10L));
+            analyzer.observe(bucket(100L + i, 10L, 10L));
         }
         MarketActivityAnalyzer.Signal signal = analyzer.observe(bucket(106L, 100L, 10L));
         assertEquals(MarketActivityAnalyzer.Level.HEAVY_BUY_ACTIVITY, signal.getLevel());
