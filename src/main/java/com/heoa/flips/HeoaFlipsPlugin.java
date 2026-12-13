@@ -13,6 +13,11 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
 import net.runelite.api.Client;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.InventoryID;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.Item;
 import net.runelite.api.GameState;
 import net.runelite.api.GrandExchangeOffer;
 import net.runelite.api.GrandExchangeOfferState;
@@ -52,6 +57,7 @@ public class HeoaFlipsPlugin extends Plugin
 
     private final GeFillTracker fillTracker = new GeFillTracker();
     private final MarketActivityAnalyzer activityAnalyzer = new MarketActivityAnalyzer();
+    private final OwnedItemTracker ownedItemTracker = new OwnedItemTracker();
     private final Deque<GeFillTracker.FillDelta> recentFills = new ArrayDeque<>();
 
     private HeoaFlipsPanel panel;
@@ -63,6 +69,7 @@ public class HeoaFlipsPlugin extends Plugin
     private volatile boolean mappingLoaded;
     private volatile boolean requestInFlight;
     private long lastOfferUiUpdateMillis;
+    private boolean ownedContainersSeeded;
 
     @Provides
     HeoaFlipsConfig provideConfig(ConfigManager configManager)
@@ -75,6 +82,8 @@ public class HeoaFlipsPlugin extends Plugin
     {
         fillTracker.clear();
         activityAnalyzer.clear();
+        ownedItemTracker.clear();
+        ownedContainersSeeded = false;
         recentFills.clear();
         seedExistingOffers();
 
@@ -101,6 +110,7 @@ public class HeoaFlipsPlugin extends Plugin
             }));
         panel.showRecentFills(new ArrayList<>(recentFills), metadata);
         panel.showActiveOffers(Collections.emptyList());
+        panel.showOwnedItems(Collections.emptyList(), false, 0L);
 
         BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         navigationButton = NavigationButton.builder()
@@ -120,6 +130,8 @@ public class HeoaFlipsPlugin extends Plugin
         stopScheduler();
         fillTracker.clear();
         activityAnalyzer.clear();
+        ownedItemTracker.clear();
+        ownedContainersSeeded = false;
         recentFills.clear();
         if (navigationButton != null)
         {
@@ -184,6 +196,10 @@ public class HeoaFlipsPlugin extends Plugin
     @Subscribe
     public void onGameTick(GameTick event)
     {
+        if (!ownedContainersSeeded && client.getGameState() == GameState.LOGGED_IN)
+        {
+            seedOwnedContainers();
+        }
         long now = System.currentTimeMillis();
         if (now - lastOfferUiUpdateMillis >= 1000L)
         {
@@ -239,6 +255,120 @@ public class HeoaFlipsPlugin extends Plugin
             }
         }
         currentPanel.showActiveOffers(reviews);
+        refreshOwnedItemReviews();
+    }
+
+    private void seedOwnedContainers()
+    {
+        ItemContainer inventory = client.getItemContainer(InventoryID.INVENTORY);
+        ItemContainer equipment = client.getItemContainer(InventoryID.EQUIPMENT);
+        if (inventory != null)
+        {
+            updateOwnedContainer(OwnedItemTracker.Kind.INVENTORY, inventory.getItems());
+        }
+        if (equipment != null)
+        {
+            updateOwnedContainer(OwnedItemTracker.Kind.EQUIPMENT, equipment.getItems());
+        }
+        ownedContainersSeeded = inventory != null || equipment != null;
+        refreshOwnedItemReviews();
+    }
+
+    @Subscribe
+    public void onItemContainerChanged(ItemContainerChanged event)
+    {
+        if (event == null || event.getItemContainer() == null)
+        {
+            return;
+        }
+        int containerId = event.getContainerId();
+        if (containerId == InventoryID.INVENTORY.getId())
+        {
+            updateOwnedContainer(OwnedItemTracker.Kind.INVENTORY, event.getItemContainer().getItems());
+            ownedContainersSeeded = true;
+        }
+        else if (containerId == InventoryID.EQUIPMENT.getId())
+        {
+            updateOwnedContainer(OwnedItemTracker.Kind.EQUIPMENT, event.getItemContainer().getItems());
+            ownedContainersSeeded = true;
+        }
+        else if (containerId == InventoryID.BANK.getId())
+        {
+            updateOwnedContainer(OwnedItemTracker.Kind.BANK, event.getItemContainer().getItems());
+        }
+        refreshOwnedItemReviews();
+    }
+
+    @Subscribe
+    public void onGameStateChanged(GameStateChanged event)
+    {
+        if (event != null && event.getGameState() == GameState.LOGIN_SCREEN)
+        {
+            ownedItemTracker.clear();
+            ownedContainersSeeded = false;
+            refreshOwnedItemReviews();
+        }
+    }
+
+    private void updateOwnedContainer(OwnedItemTracker.Kind kind, Item[] items)
+    {
+        Map<Integer, Integer> quantities = new java.util.HashMap<>();
+        if (items != null)
+        {
+            for (Item item : items)
+            {
+                if (item == null || item.getId() <= 0 || item.getQuantity() <= 0)
+                {
+                    continue;
+                }
+                int current = quantities.getOrDefault(item.getId(), 0);
+                int quantity = item.getQuantity();
+                quantities.put(item.getId(), Integer.MAX_VALUE - current < quantity
+                    ? Integer.MAX_VALUE : current + quantity);
+            }
+        }
+        ownedItemTracker.update(kind, quantities, System.currentTimeMillis());
+    }
+
+    private void refreshOwnedItemReviews()
+    {
+        HeoaFlipsPanel currentPanel = panel;
+        if (currentPanel == null)
+        {
+            return;
+        }
+
+        long now = System.currentTimeMillis() / 1000L;
+        List<OwnedItemReview> reviews = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> entry : ownedItemTracker.getCombinedQuantities().entrySet())
+        {
+            int itemId = entry.getKey();
+            int quantity = entry.getValue();
+            ItemMetadata item = metadata.get(itemId);
+            MarketObservation observation = observations.get(itemId);
+            boolean fresh = observation != null && observation.isSellFresh(now)
+                && observation.getInstantSellPrice() != null && observation.getInstantSellPrice() > 0L;
+            Long sellReference = fresh ? observation.getInstantSellPrice() : null;
+            Long estimatedNet = null;
+            long age = observation == null ? Long.MAX_VALUE : observation.getSellAgeSeconds(now);
+            if (fresh)
+            {
+                long netPerItem = Math.max(0L, sellReference - MarketMath.calculateTax(sellReference));
+                estimatedNet = quantity > 0 && netPerItem > Long.MAX_VALUE / quantity
+                    ? Long.MAX_VALUE : netPerItem * quantity;
+            }
+            reviews.add(new OwnedItemReview(itemId,
+                item == null ? "Item " + itemId : item.getName(),
+                quantity, sellReference, estimatedNet, age));
+        }
+        reviews.sort((left, right) ->
+        {
+            long leftValue = left.getEstimatedNetValue() == null ? -1L : left.getEstimatedNetValue();
+            long rightValue = right.getEstimatedNetValue() == null ? -1L : right.getEstimatedNetValue();
+            return Long.compare(rightValue, leftValue);
+        });
+        currentPanel.showOwnedItems(reviews, ownedItemTracker.hasBankSnapshot(),
+            ownedItemTracker.getBankSnapshotAtMillis());
     }
 
     private static GeFillTracker.OfferSnapshot toSnapshot(GrandExchangeOffer offer)
@@ -403,6 +533,7 @@ public class HeoaFlipsPlugin extends Plugin
                 if (panel != null && config.enableMarketData())
                 {
                     panel.showData(metadata, observations, activitySignals);
+                    refreshOwnedItemReviews();
                 }
             }, volumeError ->
             {
@@ -410,6 +541,7 @@ public class HeoaFlipsPlugin extends Plugin
                 if (panel != null && config.enableMarketData())
                 {
                     panel.showData(metadata, observations, activitySignals);
+                    refreshOwnedItemReviews();
                     panel.setSecondaryStatus("Volume feed unavailable; activity signals may be stale.");
                 }
             });
