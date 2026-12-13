@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
@@ -75,6 +77,8 @@ public class HeoaFlipsPanel extends PluginPanel
     private int plannedSlots = 8;
     private CapitalPlanner.Risk plannedRisk = CapitalPlanner.Risk.BALANCED;
     private volatile List<Opportunity> latestOpportunities = Collections.emptyList();
+    private final Set<Integer> skippedRecommendationIds = new HashSet<>();
+    private int currentRecommendationItemId = -1;
     private volatile Map<Integer, ItemMetadata> latestMetadata = Collections.emptyMap();
     private volatile Map<Integer, MarketObservation> latestObservations = Collections.emptyMap();
     private volatile Map<Integer, MarketActivityAnalyzer.Signal> latestActivitySignals = Collections.emptyMap();
@@ -606,6 +610,20 @@ public class HeoaFlipsPanel extends PluginPanel
         });
     }
 
+    public void advanceRecommendationAfterBuyFill(int itemId)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            if (currentRecommendationItemId == itemId)
+            {
+                skippedRecommendationIds.add(itemId);
+                currentRecommendationItemId = -1;
+                quickSetAction.accept(null);
+                applyScannerFilter();
+            }
+        });
+    }
+
     private void applyScannerFilter()
     {
         String query = itemSearch.getText() == null ? "" : itemSearch.getText().trim().toLowerCase(java.util.Locale.ROOT);
@@ -774,15 +792,67 @@ public class HeoaFlipsPanel extends PluginPanel
             return Double.compare(rightScore, leftScore);
         });
 
+        boolean allRecommendationsReviewed = false;
+        if (!ranked.isEmpty())
+        {
+            Opportunity selected = null;
+            if (currentRecommendationItemId > 0)
+            {
+                for (Opportunity candidate : ranked)
+                {
+                    if (candidate.itemId == currentRecommendationItemId)
+                    {
+                        selected = candidate;
+                        break;
+                    }
+                }
+            }
+            if (selected == null)
+            {
+                for (Opportunity candidate : ranked)
+                {
+                    if (!skippedRecommendationIds.contains(candidate.itemId))
+                    {
+                        selected = candidate;
+                        break;
+                    }
+                }
+            }
+            if (selected == null)
+            {
+                allRecommendationsReviewed = true;
+            }
+            else
+            {
+                currentRecommendationItemId = selected.itemId;
+                ranked = Collections.singletonList(selected);
+            }
+        }
+
         if (ranked.isEmpty())
         {
-            scannerRows.add(new JLabel("No trades currently match " + strategyRisk.toLowerCase()
-                + " risk for the " + strategyTimeframe + " window."));
-            scannerRows.add(new JLabel("The selected horizon may still be warming up; stronger matching trend data is required for this risk setting."));
+            if (allRecommendationsReviewed)
+            {
+                scannerRows.add(new JLabel("You've reviewed every current suggestion."));
+                JButton restart = new JButton("Restart suggestions");
+                restart.addActionListener(event ->
+                {
+                    skippedRecommendationIds.clear();
+                    currentRecommendationItemId = -1;
+                    applyScannerFilter();
+                });
+                scannerRows.add(restart);
+            }
+            else
+            {
+                scannerRows.add(new JLabel("No trades currently match " + strategyRisk.toLowerCase()
+                    + " risk for the " + strategyTimeframe + " window."));
+                scannerRows.add(new JLabel("The selected horizon may still be warming up; stronger matching trend data is required for this risk setting."));
+            }
         }
         else
         {
-            int count = Math.min(MAX_SCANNER_ROWS, ranked.size());
+            int count = 1;
             for (int i = 0; i < count; i++)
             {
                 Opportunity opportunity = ranked.get(i);
@@ -849,20 +919,34 @@ public class HeoaFlipsPanel extends PluginPanel
                 card.add(new JLabel("Market data age: " + opportunity.ageSeconds + "s"
                     + (opportunity.buyLimit == null ? " • buy limit unknown"
                         : " • 4h limit " + String.format("%,d", opportunity.buyLimit))));
+                JButton copyBuyPriceButton = new JButton("Copy buy price");
+                copyBuyPriceButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
+                copyBuyPriceButton.setEnabled(quantity > 0L);
+                copyBuyPriceButton.addActionListener(event ->
+                    copyToClipboard(String.valueOf(opportunity.buyPrice), "Buy price copied."));
                 JButton historyButton = new JButton("Price history");
                 historyButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
                 historyButton.addActionListener(event -> historyAction.accept(opportunity.itemId, "7d"));
-                JButton useTradeButton = new JButton("Set active trade");
-                useTradeButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
-                useTradeButton.setEnabled(quantity > 0L);
-                useTradeButton.setToolTipText("Select this recommendation for the optional GE price/quantity keybind.");
-                useTradeButton.addActionListener(event -> quickSetAction.accept(new QuickSetTrade(
-                    opportunity.itemId, opportunity.name, opportunity.buyPrice, opportunity.sellPrice,
-                    quantity, Math.max(0L, Instant.now().getEpochSecond() - opportunity.ageSeconds))));
+                JButton skipButton = new JButton("Skip → Next");
+                skipButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
+                skipButton.addActionListener(event ->
+                {
+                    skippedRecommendationIds.add(opportunity.itemId);
+                    currentRecommendationItemId = -1;
+                    quickSetAction.accept(null);
+                    applyScannerFilter();
+                });
                 JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 1));
-                actions.add(useTradeButton);
+                actions.add(copyBuyPriceButton);
+                actions.add(skipButton);
                 actions.add(historyButton);
                 card.add(actions);
+                if (quantity > 0L)
+                {
+                    quickSetAction.accept(new QuickSetTrade(opportunity.itemId, opportunity.name,
+                        opportunity.buyPrice, opportunity.sellPrice, quantity,
+                        Math.max(0L, Instant.now().getEpochSecond() - opportunity.ageSeconds)));
+                }
                 card.setAlignmentX(LEFT_ALIGNMENT);
                 scannerRows.add(card);
                 scannerRows.add(Box.createVerticalStrut(5));
