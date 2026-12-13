@@ -56,13 +56,13 @@ public final class ProfitLossTracker
             }
             int matched = Math.min(remaining, lot.quantity);
             long cost = matched == lot.quantity ? lot.totalCostGp
-                : (lot.totalCostGp / lot.quantity) * matched;
+                : proportionalShare(lot.totalCostGp, matched, lot.quantity);
             long grossProceeds = matched == remaining ? proceedsRemaining
-                : (proceedsRemaining / remaining) * matched;
-            long averageSalePrice = grossProceeds / matched;
-            long tax = safeMultiply(MarketMath.calculateTax(averageSalePrice, itemName), matched);
-            long netProceeds = Math.max(0L, grossProceeds - tax);
-            long profit = netProceeds - cost;
+                : proportionalShare(proceedsRemaining, matched, remaining);
+            // RuneLite's sell-side getSpent() is the coins received after GE tax.
+            // These proceeds are already net: subtracting tax again would double-count it.
+            long actualNetProceeds = grossProceeds;
+            long profit = actualNetProceeds - cost;
             realizedEntries.addLast(new RealizedEntry(profit, fill.getObservedAtEpochMillis()));
             while (realizedEntries.size() > MAX_REALIZED_ENTRIES)
             {
@@ -110,7 +110,7 @@ public final class ProfitLossTracker
             }
         }
         return new Snapshot(realized, unrealized, trackedCost, trackedQuantity,
-            hasPrice, lastUpdatedAtMillis);
+            hasPrice, lastUpdatedAtMillis, realizedCountSince(cutoff));
     }
 
     /**
@@ -152,7 +152,15 @@ public final class ProfitLossTracker
             }
         }
         return new Snapshot(realizedSince(cutoff), unrealized, trackedCost, trackedQuantity,
-            hasAnyPrice && allLotsPriced, lastUpdatedAtMillis);
+            hasAnyPrice && allLotsPriced, lastUpdatedAtMillis, realizedCountSince(cutoff));
+    }
+
+    private int realizedCountSince(long cutoff)
+    {
+        int count = 0;
+        for (RealizedEntry entry : realizedEntries)
+            if (entry.observedAtMillis >= cutoff) count++;
+        return count;
     }
 
     private long realizedSince(long cutoff)
@@ -320,6 +328,15 @@ public final class ProfitLossTracker
         lastUpdatedAtMillis = 0L;
     }
 
+    private static long proportionalShare(long total, long part, long whole)
+    {
+        if (total <= 0L || part <= 0L || whole <= 0L) return 0L;
+        if (part >= whole) return total;
+        long quotient = total / whole;
+        long remainder = total % whole;
+        return safeAdd(safeMultiply(quotient, part), (remainder * part) / whole);
+    }
+
     private static long safeAdd(long a, long b)
     {
         if (b > 0 && a > Long.MAX_VALUE - b) return Long.MAX_VALUE;
@@ -364,8 +381,10 @@ public final class ProfitLossTracker
         private final long realizedNetGp, unrealizedNetGp, trackedCostGp, trackedQuantity;
         private final boolean hasCurrentPrice;
         private final long lastUpdatedAtMillis;
+        private final int realizedFillCount;
         private Snapshot(long realizedNetGp, long unrealizedNetGp, long trackedCostGp,
-                         long trackedQuantity, boolean hasCurrentPrice, long lastUpdatedAtMillis)
+                         long trackedQuantity, boolean hasCurrentPrice, long lastUpdatedAtMillis,
+                         int realizedFillCount)
         {
             this.realizedNetGp = realizedNetGp;
             this.unrealizedNetGp = unrealizedNetGp;
@@ -373,6 +392,7 @@ public final class ProfitLossTracker
             this.trackedQuantity = trackedQuantity;
             this.hasCurrentPrice = hasCurrentPrice;
             this.lastUpdatedAtMillis = lastUpdatedAtMillis;
+            this.realizedFillCount = realizedFillCount;
         }
         public long getRealizedNetGp() { return realizedNetGp; }
         public long getUnrealizedNetGp() { return unrealizedNetGp; }
@@ -380,5 +400,6 @@ public final class ProfitLossTracker
         public long getTrackedQuantity() { return trackedQuantity; }
         public boolean hasCurrentPrice() { return hasCurrentPrice; }
         public long getLastUpdatedAtMillis() { return lastUpdatedAtMillis; }
+        public int getRealizedFillCount() { return realizedFillCount; }
     }
 }
