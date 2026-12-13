@@ -24,9 +24,7 @@ Steezy Flips is an unofficial Old School RuneScape companion. It is not affiliat
 - Shows a bounded, session-only fill journal in the sidebar.
 - Sidebar market scanner is now placed first, ranking items with two fresh price sides by indicative estimated net GP per item.
 - Scanner rows show low/high reference prices, data age, estimated net per item, and the published four-hour buy limit when available.
-- Buy/sell reference-price buttons copy a value to the clipboard for manual use.
-- Optional GE quick-entry: after the player explicitly selects a fresh recommendation and opens the matching GE offer, the configured key fills the relevant quantity or price prompt. The player must review and confirm the offer; the plugin never clicks Buy/Sell, submits, cancels, or reprices an offer automatically.
-- Experimental GE item-search shortcut: while a fresh recommendation is active, the plugin attempts to seed the GE search result list with that item ID. This UI behavior still requires in-game verification.
+- Buy/sell reference-price buttons copy a value to the clipboard for manual use. The player manually pastes or types values into the game.
 - Scanner search looks through the loaded item catalogue by name or exact item ID, including items that are not currently ranked as opportunities.
 - Catalogue results show item ID, membership status, buy limit, and only price sides that pass the freshness check; a flip estimate appears only when both sides are fresh.
 - Catalogue search shows up to 30 matching items at a time.
@@ -76,11 +74,11 @@ The GrandExchange.com API is useful for research and historical comparison, but 
 
 ## RuneLite and game-integrity boundary
 
-The RuneLite integration is a human-controlled research companion. Offer monitoring is read-only. An optional, explicitly user-triggered keybind can fill a numeric value into the currently open matching GE prompt after the player selects a recommendation; it does not click buttons, submit offers, cancel offers, or otherwise make trade decisions. The player reviews and confirms every offer. Clipboard copy remains available as a manual alternative. Third-party network access is opt-in and disabled by default. Network requests must be asynchronous and must not block the client thread.
+The RuneLite integration is a human-controlled research companion. Offer monitoring is read-only. It does not insert text into game input fields, synthesize keyboard or mouse events, submit or cancel offers, or alter GE search results. The player manually searches for items, enters all quantities and prices, and confirms every offer. Clipboard copy remains available as a manual alternative. Third-party network access is opt-in and disabled by default. Network requests must be asynchronous and must not block the client thread.
 
 ## Development and verification
 
-Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds run the tests and package a local RuneLite development bundle as a downloadable GitHub Actions artifact. On Windows, extract the artifact and run `Run-Steezy-Flips-Test.bat`; a 64-bit Java JDK 11 or newer must be installed. This opens a separate official RuneLite development client and does not alter the Jagex Launcher installation. The first in-game session is still required to verify plugin loading, market requests, and UI behavior. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
+Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds run the tests and package a local RuneLite development bundle as a downloadable GitHub Actions artifact. On Windows, extract the artifact and run `Run-Steezy-Flips-Test.bat`; a 64-bit Java JDK 11 or newer must be installed. This opens a separate official RuneLite development client and does not alter the Jagex Launcher installation. The first in-game session is still required to verify plugin loading, market requests, and UI behavior. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines; no private development build should be treated as Jagex-approved.
 
 No profit claims are made. Recommendations must be evaluated in paper-trading mode against actual outcomes before being treated as actionable.
 
