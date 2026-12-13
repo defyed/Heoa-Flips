@@ -75,6 +75,25 @@ public class HeoaFlipsPlugin extends Plugin
 
         panel = new HeoaFlipsPanel();
         panel.setRefreshAction(this::refreshNow);
+        panel.setHistoryAction((itemId, lookback) -> marketDataClient.fetchTimeseries(itemId, lookback,
+            points ->
+            {
+                HeoaFlipsPanel currentPanel = panel;
+                if (currentPanel != null)
+                {
+                    ItemMetadata item = metadata.get(itemId);
+                    currentPanel.showHistory(itemId,
+                        item == null ? "Item " + itemId : item.getName(), lookback, points);
+                }
+            },
+            error ->
+            {
+                HeoaFlipsPanel currentPanel = panel;
+                if (currentPanel != null)
+                {
+                    currentPanel.showHistoryError(error);
+                }
+            }));
         panel.showRecentFills(new ArrayList<>(recentFills), metadata);
 
         BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
