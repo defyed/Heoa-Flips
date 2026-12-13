@@ -243,6 +243,7 @@ public class HeoaFlipsPlugin extends Plugin
             }
         }
         refreshActiveOfferReviews();
+        refreshCapitalSnapshot();
     }
 
     @Subscribe
