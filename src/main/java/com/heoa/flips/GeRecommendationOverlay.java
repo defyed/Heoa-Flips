@@ -86,9 +86,6 @@ final class GeRecommendationOverlay extends Overlay
         }
 
         Widget confirmButton = client.getWidget(InterfaceID.GeOffers.SETUP_CONFIRM);
-        // Keep the confirmation indicator red until the exact live GE price
-        // and quantity widgets have been verified for the current client build.
-        boolean exactMatch = false;
 
         Graphics2D g = (Graphics2D) graphics.create();
         try
@@ -119,7 +116,7 @@ final class GeRecommendationOverlay extends Overlay
                 Rectangle confirmBounds = confirmButton.getBounds();
                 if (confirmBounds != null && !confirmBounds.isEmpty())
                 {
-                    Color validationColor = exactMatch ? VALID_GREEN : INVALID_RED;
+                    Color validationColor = INVALID_RED;
                     g.setColor(new Color(validationColor.getRed(), validationColor.getGreen(),
                         validationColor.getBlue(), 55));
                     g.fillRoundRect(confirmBounds.x - 4, confirmBounds.y - 4,
@@ -129,7 +126,7 @@ final class GeRecommendationOverlay extends Overlay
                     g.drawRoundRect(confirmBounds.x - 4, confirmBounds.y - 4,
                         confirmBounds.width + 8, confirmBounds.height + 8, 9, 9);
                     g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
-                    String status = exactMatch ? "STEEZY MATCH" : "MANUAL CHECK";
+                    String status = "MANUAL CHECK";
                     int statusWidth = g.getFontMetrics().stringWidth(status) + 12;
                     int sx = Math.max(4, Math.min(confirmBounds.x, client.getCanvasWidth() - statusWidth - 4));
                     int sy = Math.max(4, confirmBounds.y - 22);
