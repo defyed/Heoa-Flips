@@ -292,7 +292,7 @@ public class HeoaFlipsPlugin extends Plugin
         }
         else if ("How many do you wish to sell?".equals(prompt))
         {
-            value = getInventoryQuantity(trade.getItemId());
+            value = Math.min(getInventoryQuantity(trade.getItemId()), trade.getBuyQuantity());
             if (value <= 0L)
             {
                 currentPanel.setSecondaryStatus("Quick-entry stopped: no matching items are currently in your inventory to sell.");
