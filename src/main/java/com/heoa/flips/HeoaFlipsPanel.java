@@ -810,6 +810,12 @@ public class HeoaFlipsPanel extends PluginPanel
                 card.add(new JLabel("Estimated buy cost: "
                     + (sizing == null || quantity <= 0L ? "unavailable" : formatPrice(sizing.getCapitalGp()))));
                 card.add(new JLabel("Recent sell reference: " + formatPrice(opportunity.sellPrice)));
+                long taxPerItem = MarketMath.calculateTax(opportunity.sellPrice, opportunity.name);
+                long totalTax = quantity > 0L && taxPerItem > Long.MAX_VALUE / quantity
+                    ? Long.MAX_VALUE : taxPerItem * quantity;
+                card.add(new JLabel("Estimated GE tax: " + formatPrice(taxPerItem)
+                    + "/item • " + formatPrice(totalTax) + " at suggested quantity"));
+
                 HourlyOpportunityEstimator.Estimate hourlyEstimate = hourlyEstimates.get(opportunity.itemId);
                 card.add(new JLabel(hourlyEstimate == null || !hourlyEstimate.isAvailable()
                     ? "Hourly GP potential: unavailable (" + (hourlyEstimate == null ? "no volume data" : hourlyEstimate.getReason()) + ")"
