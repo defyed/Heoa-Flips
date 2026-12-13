@@ -284,9 +284,9 @@ public class HeoaFlipsPanel extends PluginPanel
         buyLimitHistoryReady = limitHistoryReady;
         SwingUtilities.invokeLater(() ->
         {
-            capitalStatus.setText("Available GP: " + formatPrice(availableCapitalGp)
+            capitalStatus.setText("INVENTORY CASH: " + formatPrice(availableCapitalGp)
                 + " • free GE slots: " + availableGeSlots
-                + (bankCapitalObserved ? " • last bank snapshot included" : " • inventory cash only")
+                + (bankCapitalObserved ? " • bank holdings tracked separately" : " • inventory snapshot only")
                 + (buyLimitHistoryReady ? " • buy limits tracked" : " • buy-limit history warming"));
             applyScannerFilter();
         });
