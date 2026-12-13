@@ -5,6 +5,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Font;
+import java.awt.image.BufferedImage;
+import javax.swing.ImageIcon;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.time.Instant;
@@ -18,6 +20,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -67,6 +70,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JTextArea ownedOutput = new JTextArea();
     private final JPanel riskRows = new JPanel();
     private IntConsumer ignoreRiskAction = itemId -> { };
+    private IntFunction<BufferedImage> itemIconProvider = itemId -> null;
     private final JButton refreshButton = new JButton("Refresh market data");
     private Runnable refreshAction = () -> { };
     private BiConsumer<Integer, String> historyAction = (itemId, lookback) -> { };
@@ -219,6 +223,23 @@ public class HeoaFlipsPanel extends PluginPanel
 
         add(top, BorderLayout.NORTH);
         add(pageScroll, BorderLayout.CENTER);
+    }
+
+    public void setItemIconProvider(IntFunction<BufferedImage> provider)
+    {
+        this.itemIconProvider = provider == null ? itemId -> null : provider;
+    }
+
+    private JLabel itemNameLabel(int itemId, String name)
+    {
+        BufferedImage image = itemIconProvider.apply(itemId);
+        JLabel label = new JLabel(name);
+        if (image != null)
+        {
+            label.setIcon(new ImageIcon(image));
+            label.setIconTextGap(6);
+        }
+        return label;
     }
 
     public void setRefreshAction(Runnable refreshAction)
@@ -527,7 +548,7 @@ public class HeoaFlipsPanel extends PluginPanel
                     BorderFactory.createEtchedBorder(),
                     BorderFactory.createEmptyBorder(5, 5, 5, 5)));
 
-                JLabel name = new JLabel(item.getName());
+                JLabel name = itemNameLabel(item.getId(), item.getName());
                 name.setFont(name.getFont().deriveFont(Font.BOLD, 12f));
                 card.add(name);
                 card.add(new JLabel("Item ID: " + item.getId()
@@ -600,7 +621,7 @@ public class HeoaFlipsPanel extends PluginPanel
                     BorderFactory.createEtchedBorder(),
                     BorderFactory.createEmptyBorder(5, 5, 5, 5)));
 
-                JLabel name = new JLabel(opportunity.name);
+                JLabel name = itemNameLabel(opportunity.itemId, opportunity.name);
                 name.setFont(name.getFont().deriveFont(Font.BOLD, 12f));
                 JLabel estimate = new JLabel("Est. net / item: " + formatSignedGp(opportunity.netPerItem));
                 estimate.setFont(estimate.getFont().deriveFont(Font.BOLD));
