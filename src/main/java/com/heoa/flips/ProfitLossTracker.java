@@ -59,10 +59,12 @@ public final class ProfitLossTracker
                 : proportionalShare(lot.totalCostGp, matched, lot.quantity);
             long grossProceeds = matched == remaining ? proceedsRemaining
                 : proportionalShare(proceedsRemaining, matched, remaining);
-            // RuneLite's sell-side getSpent() is the coins received after GE tax.
-            // These proceeds are already net: subtracting tax again would double-count it.
-            long actualNetProceeds = grossProceeds;
-            long profit = actualNetProceeds - cost;
+            // GE offer cumulative GP is the trade value before the seller's tax.
+            // Apply the item-specific per-unit tax once to estimate the seller's net proceeds.
+            long averageSalePrice = grossProceeds / matched;
+            long tax = safeMultiply(MarketMath.calculateTax(averageSalePrice, itemName), matched);
+            long netProceeds = Math.max(0L, grossProceeds - tax);
+            long profit = netProceeds - cost;
             realizedEntries.addLast(new RealizedEntry(profit, fill.getObservedAtEpochMillis()));
             while (realizedEntries.size() > MAX_REALIZED_ENTRIES)
             {
