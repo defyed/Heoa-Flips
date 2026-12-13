@@ -54,7 +54,7 @@ public class BuyLimitTrackerTest
         try
         {
             File file = temporaryFolder.newFile("buy-limits.properties");
-            long now = 30_000L;
+            long now = FOUR_HOURS + 100_000L;
             BuyLimitTracker original = new BuyLimitTracker();
             original.startTracking(now - FOUR_HOURS);
             original.record(4151, 40L, now - 60_000L);
