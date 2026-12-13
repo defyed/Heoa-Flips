@@ -36,9 +36,13 @@ public class MarketTrendAnalyzerTest
     public void twentyFourHourSignalRequiresFortyEightHourlyBuckets()
     {
         MarketTrendAnalyzer analyzer = new MarketTrendAnalyzer();
-        for (int i = 0; i < 47; i++)
+        for (int i = 0; i < 24; i++)
         {
             analyzer.observeHourly(sample(4151, i * 3600L, "100", 10, 10));
+        }
+        for (int i = 24; i < 47; i++)
+        {
+            analyzer.observeHourly(sample(4151, i * 3600L, "102", 30, 10));
         }
         assertFalse(analyzer.getSignal(4151, "24h").hasData());
 
