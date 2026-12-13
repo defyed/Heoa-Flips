@@ -8,15 +8,23 @@ Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated
 
 ## Current development status
 
-**Milestone 1 — initial market-data foundation:**
+**Milestone 1 — market-data foundation:**
 - RuneLite sidebar shell.
 - Public OSRS Wiki API v2 item mapping and latest-price retrieval.
 - Separate timestamps for instant-buy and instant-sell observations.
+- Independent freshness checks; missing, future, and older-than-three-minute observations are not marked fresh.
 - Market data requests are opt-in and disabled by default.
 - 60-second refresh cadence; no per-item request loops.
 - Basic Grand Exchange tax-aware net-profit calculation with unit tests.
 
-This is an early development build. It has not yet been compiled or tested inside the user's RuneLite/Jagex Launcher setup. Do not treat it as a finished or profitable trading system.
+**Milestone 2 — local fill observation (in progress):**
+- Read-only listener for RuneLite Grand Exchange offer-change events.
+- Captures positive fill deltas for the user's own offers, including partial fills.
+- Seeds existing offers at startup to avoid counting old filled quantities as new trades.
+- Shows a bounded, session-only fill journal in the sidebar.
+- No account identifier or offer history is uploaded; fill records are currently kept in memory and cleared when the plugin stops.
+
+This is an early development build. It has not yet been tested inside the user's RuneLite/Jagex Launcher setup. Do not treat it as a finished or profitable trading system.
 
 ## Product principles
 
