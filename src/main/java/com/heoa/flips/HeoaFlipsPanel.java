@@ -199,34 +199,24 @@ public class HeoaFlipsPanel extends PluginPanel
     public void showHistory(int itemId, String itemName, String lookback, List<MarketHistoryPoint> points)
     {
         List<MarketHistoryPoint> safePoints = points == null ? Collections.emptyList() : points;
-        StringBuilder text = new StringBuilder();
-        text.append(itemName).append(" — ").append(lookback).append(" history\n")
-            .append("Historical aggregates, not live offers or guaranteed fill prices.\n")
-            .append("Points returned: ").append(safePoints.size()).append("\n\n");
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM d, HH:mm")
-            .withZone(ZoneId.systemDefault());
-        for (int i = safePoints.size() - 1; i >= 0; i--)
-        {
-            MarketHistoryPoint point = safePoints.get(i);
-            text.append(formatter.format(Instant.ofEpochSecond(point.getTimestamp())))
-                .append(" | avg buy: ").append(formatDecimal(point.getAverageHighPrice()))
-                .append(" | avg sell: ").append(formatDecimal(point.getAverageLowPrice()))
-                .append(" | buy vol: ").append(formatVolume(point.getHighPriceVolume()))
-                .append(" | sell vol: ").append(formatVolume(point.getLowPriceVolume())).append("\n");
-        }
-        if (safePoints.isEmpty())
-        {
-            text.append("No historical observations were returned for this item and range.");
-        }
-        final String rendered = text.toString();
         SwingUtilities.invokeLater(() ->
         {
-            JTextArea area = new JTextArea(rendered, 22, 58);
-            area.setEditable(false);
-            area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-            area.setCaretPosition(0);
-            JOptionPane.showMessageDialog(this, new JScrollPane(area),
-                "Heoa-Flips — " + itemName + " history", JOptionPane.INFORMATION_MESSAGE);
+            JPanel content = new JPanel(new BorderLayout(6, 6));
+            content.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+            JLabel note = new JLabel("Historical completed-trade aggregates — not live offers or guaranteed fills.");
+            content.add(note, BorderLayout.NORTH);
+            if (safePoints.isEmpty())
+            {
+                content.add(new JLabel("No historical observations were returned for this item and range."),
+                    BorderLayout.CENTER);
+            }
+            else
+            {
+                content.add(new MarketHistoryChart(safePoints), BorderLayout.CENTER);
+            }
+            content.setPreferredSize(new Dimension(760, 470));
+            JOptionPane.showMessageDialog(this, content,
+                "Heoa-Flips — " + itemName + " (" + lookback + ")", JOptionPane.INFORMATION_MESSAGE);
         });
     }
 
