@@ -3,15 +3,18 @@ package com.heoa.flips;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
+import java.util.Map;
 
 /**
- * Session-local FIFO profit/loss ledger based only on fills observed by this client.
- * Holdings that existed before tracking began are intentionally not assigned a cost basis.
+ * FIFO profit/loss ledger based only on fills observed by this client.
+ * Unsold lots remain open regardless of age; realized results are filtered by
+ * the reporting timeframe when a snapshot is requested.
  */
 public final class ProfitLossTracker
 {
+    private static final int MAX_REALIZED_ENTRIES = 10000;
     private final Deque<Lot> openLots = new ArrayDeque<>();
-    private long realizedNetGp;
+    private final Deque<RealizedEntry> realizedEntries = new ArrayDeque<>();
     private long lastUpdatedAtMillis;
 
     public synchronized void record(GeFillTracker.FillDelta fill)
@@ -46,11 +49,17 @@ public final class ProfitLossTracker
             long averageSalePrice = grossProceeds / matched;
             long tax = safeMultiply(MarketMath.calculateTax(averageSalePrice), matched);
             long netProceeds = Math.max(0L, grossProceeds - tax);
-            realizedNetGp = safeAdd(realizedNetGp, netProceeds - cost);
+            long profit = netProceeds - cost;
+            realizedEntries.addLast(new RealizedEntry(profit, fill.getObservedAtEpochMillis()));
+            while (realizedEntries.size() > MAX_REALIZED_ENTRIES)
+            {
+                realizedEntries.removeFirst();
+            }
+
             lot.quantity -= matched;
             lot.totalCostGp -= cost;
             remaining -= matched;
-            proceedsRemaining -= proceeds;
+            proceedsRemaining -= grossProceeds;
             if (lot.quantity == 0)
             {
                 iterator.remove();
@@ -58,36 +67,85 @@ public final class ProfitLossTracker
         }
     }
 
+    /**
+     * Compatibility snapshot for a single item (or all lots when itemId is zero).
+     * The timeframe filters realized P/L only; older unsold holdings remain unrealized.
+     */
     public synchronized Snapshot snapshot(long nowMillis, long timeframeMillis,
                                           int itemId, Long currentInstantSellPrice)
     {
         long cutoff = timeframeMillis <= 0 ? Long.MIN_VALUE : nowMillis - timeframeMillis;
+        long realized = realizedSince(cutoff);
         long unrealized = 0L;
         long trackedCost = 0L;
         long trackedQuantity = 0L;
+        boolean hasPrice = currentInstantSellPrice != null && currentInstantSellPrice > 0;
         for (Lot lot : openLots)
         {
-            if (lot.observedAtMillis < cutoff || (itemId > 0 && lot.itemId != itemId))
+            if (itemId > 0 && lot.itemId != itemId)
             {
                 continue;
             }
             trackedCost = safeAdd(trackedCost, lot.totalCostGp);
             trackedQuantity = safeAdd(trackedQuantity, lot.quantity);
-            if (currentInstantSellPrice != null && currentInstantSellPrice > 0)
+            if (hasPrice)
             {
                 long gross = safeMultiply(lot.quantity, currentInstantSellPrice);
-                long net = Math.max(0L, gross - MarketMath.calculateTax(currentInstantSellPrice) * lot.quantity);
+                long tax = safeMultiply(MarketMath.calculateTax(currentInstantSellPrice), lot.quantity);
+                long net = Math.max(0L, gross - tax);
                 unrealized = safeAdd(unrealized, net - lot.totalCostGp);
             }
         }
-        return new Snapshot(realizedNetGp, unrealized, trackedCost, trackedQuantity,
-            currentInstantSellPrice != null && currentInstantSellPrice > 0, lastUpdatedAtMillis);
+        return new Snapshot(realized, unrealized, trackedCost, trackedQuantity,
+            hasPrice, lastUpdatedAtMillis);
+    }
+
+    /**
+     * Multi-item snapshot. Missing/stale prices are omitted from the unrealized
+     * estimate rather than treated as zero or as a fabricated market value.
+     */
+    public synchronized Snapshot snapshot(long nowMillis, long timeframeMillis,
+                                          Map<Integer, Long> currentInstantSellPrices)
+    {
+        long cutoff = timeframeMillis <= 0 ? Long.MIN_VALUE : nowMillis - timeframeMillis;
+        long unrealized = 0L;
+        long trackedCost = 0L;
+        long trackedQuantity = 0L;
+        boolean hasAnyPrice = false;
+        for (Lot lot : openLots)
+        {
+            trackedCost = safeAdd(trackedCost, lot.totalCostGp);
+            trackedQuantity = safeAdd(trackedQuantity, lot.quantity);
+            Long price = currentInstantSellPrices == null ? null : currentInstantSellPrices.get(lot.itemId);
+            if (price != null && price > 0)
+            {
+                hasAnyPrice = true;
+                long gross = safeMultiply(lot.quantity, price);
+                long tax = safeMultiply(MarketMath.calculateTax(price), lot.quantity);
+                unrealized = safeAdd(unrealized, Math.max(0L, gross - tax) - lot.totalCostGp);
+            }
+        }
+        return new Snapshot(realizedSince(cutoff), unrealized, trackedCost, trackedQuantity,
+            hasAnyPrice, lastUpdatedAtMillis);
+    }
+
+    private long realizedSince(long cutoff)
+    {
+        long total = 0L;
+        for (RealizedEntry entry : realizedEntries)
+        {
+            if (entry.observedAtMillis >= cutoff)
+            {
+                total = safeAdd(total, entry.profitGp);
+            }
+        }
+        return total;
     }
 
     public synchronized void clear()
     {
         openLots.clear();
-        realizedNetGp = 0L;
+        realizedEntries.clear();
         lastUpdatedAtMillis = 0L;
     }
 
@@ -115,6 +173,17 @@ public final class ProfitLossTracker
             this.itemId = itemId;
             this.quantity = quantity;
             this.totalCostGp = totalCostGp;
+            this.observedAtMillis = observedAtMillis;
+        }
+    }
+
+    private static final class RealizedEntry
+    {
+        private final long profitGp;
+        private final long observedAtMillis;
+        private RealizedEntry(long profitGp, long observedAtMillis)
+        {
+            this.profitGp = profitGp;
             this.observedAtMillis = observedAtMillis;
         }
     }
