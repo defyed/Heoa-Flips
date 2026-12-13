@@ -610,7 +610,7 @@ public class HeoaFlipsPanel extends PluginPanel
         });
     }
 
-    public void advanceRecommendationAfterBuyFill(int itemId)
+    public void advanceRecommendationAfterBuyPlaced(int itemId)
     {
         SwingUtilities.invokeLater(() ->
         {
@@ -622,6 +622,11 @@ public class HeoaFlipsPanel extends PluginPanel
                 applyScannerFilter();
             }
         });
+    }
+
+    public void advanceRecommendationAfterBuyFill(int itemId)
+    {
+        advanceRecommendationAfterBuyPlaced(itemId);
     }
 
     private void applyScannerFilter()
