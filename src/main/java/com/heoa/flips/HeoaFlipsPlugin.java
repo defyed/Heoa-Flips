@@ -2,12 +2,21 @@ package com.heoa.flips;
 
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.GrandExchangeOffer;
+import net.runelite.api.GrandExchangeOfferState;
+import net.runelite.api.events.GrandExchangeOfferChanged;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -26,6 +35,11 @@ import net.runelite.client.ui.NavigationButton;
 )
 public class HeoaFlipsPlugin extends Plugin
 {
+    private static final int MAX_SESSION_FILLS = 100;
+
+    @Inject
+    private Client client;
+
     @Inject
     private ClientToolbar clientToolbar;
 
@@ -34,6 +48,9 @@ public class HeoaFlipsPlugin extends Plugin
 
     @Inject
     private MarketDataClient marketDataClient;
+
+    private final GeFillTracker fillTracker = new GeFillTracker();
+    private final Deque<GeFillTracker.FillDelta> recentFills = new ArrayDeque<>();
 
     private HeoaFlipsPanel panel;
     private NavigationButton navigationButton;
@@ -52,8 +69,13 @@ public class HeoaFlipsPlugin extends Plugin
     @Override
     protected void startUp()
     {
+        fillTracker.clear();
+        recentFills.clear();
+        seedExistingOffers();
+
         panel = new HeoaFlipsPanel();
         panel.setRefreshAction(this::refreshNow);
+        panel.showRecentFills(new ArrayList<>(recentFills), metadata);
 
         BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         navigationButton = NavigationButton.builder()
@@ -71,6 +93,8 @@ public class HeoaFlipsPlugin extends Plugin
     protected void shutDown()
     {
         stopScheduler();
+        fillTracker.clear();
+        recentFills.clear();
         if (navigationButton != null)
         {
             clientToolbar.removeNavigation(navigationButton);
@@ -78,6 +102,91 @@ public class HeoaFlipsPlugin extends Plugin
         }
         panel = null;
         requestInFlight = false;
+    }
+
+    private void seedExistingOffers()
+    {
+        if (client.getGameState() != GameState.LOGGED_IN)
+        {
+            return;
+        }
+        GrandExchangeOffer[] offers = client.getGrandExchangeOffers();
+        if (offers == null)
+        {
+            return;
+        }
+        for (int slot = 0; slot < offers.length; slot++)
+        {
+            GeFillTracker.OfferSnapshot snapshot = toSnapshot(offers[slot]);
+            if (snapshot != null)
+            {
+                fillTracker.seed(slot, snapshot);
+            }
+        }
+    }
+
+    @Subscribe
+    public void onGrandExchangeOfferChanged(GrandExchangeOfferChanged event)
+    {
+        if (event == null || event.getOffer() == null)
+        {
+            return;
+        }
+        GeFillTracker.OfferSnapshot snapshot = toSnapshot(event.getOffer());
+        if (snapshot == null)
+        {
+            return;
+        }
+
+        GeFillTracker.FillDelta fill = fillTracker.observe(
+            event.getSlot(), snapshot, System.currentTimeMillis());
+        if (fill != null)
+        {
+            recentFills.addLast(fill);
+            while (recentFills.size() > MAX_SESSION_FILLS)
+            {
+                recentFills.removeFirst();
+            }
+            if (panel != null)
+            {
+                panel.showRecentFills(new ArrayList<>(recentFills), metadata);
+            }
+        }
+    }
+
+    private static GeFillTracker.OfferSnapshot toSnapshot(GrandExchangeOffer offer)
+    {
+        if (offer == null)
+        {
+            return null;
+        }
+        GrandExchangeOfferState state = offer.getState();
+        if (state == GrandExchangeOfferState.EMPTY)
+        {
+            return new GeFillTracker.OfferSnapshot(offer.getItemId(), offer.getPrice(),
+                offer.getTotalQuantity(), offer.getQuantitySold(), offer.getSpent(),
+                GeFillTracker.Side.BUY, false);
+        }
+
+        GeFillTracker.Side side;
+        switch (state)
+        {
+            case BUYING:
+            case BOUGHT:
+            case CANCELLED_BUY:
+                side = GeFillTracker.Side.BUY;
+                break;
+            case SELLING:
+            case SOLD:
+            case CANCELLED_SELL:
+                side = GeFillTracker.Side.SELL;
+                break;
+            default:
+                return null;
+        }
+
+        return new GeFillTracker.OfferSnapshot(offer.getItemId(), offer.getPrice(),
+            offer.getTotalQuantity(), offer.getQuantitySold(), offer.getSpent(), side, true);
     }
 
     @Subscribe
