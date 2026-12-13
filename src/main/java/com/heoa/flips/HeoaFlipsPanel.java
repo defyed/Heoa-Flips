@@ -68,6 +68,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private volatile Map<Integer, ItemMetadata> latestMetadata = Collections.emptyMap();
     private volatile Map<Integer, MarketObservation> latestObservations = Collections.emptyMap();
     private volatile Map<Integer, MarketActivityAnalyzer.Signal> latestActivitySignals = Collections.emptyMap();
+    private volatile Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> latestTrendSignals = Collections.emptyMap();
     private final JTextArea output = new JTextArea();
     private final JTextArea fillsOutput = new JTextArea();
     private final JTextArea offersOutput = new JTextArea();
@@ -421,11 +422,21 @@ public class HeoaFlipsPanel extends PluginPanel
                          Map<Integer, MarketObservation> observations,
                          Map<Integer, MarketActivityAnalyzer.Signal> activitySignals)
     {
+        showData(metadata, observations, activitySignals, Collections.emptyMap());
+    }
+
+    public void showData(Map<Integer, ItemMetadata> metadata,
+                         Map<Integer, MarketObservation> observations,
+                         Map<Integer, MarketActivityAnalyzer.Signal> activitySignals,
+                         Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> trendSignals)
+    {
         Map<Integer, ItemMetadata> safeMetadata = metadata == null ? Collections.emptyMap() : metadata;
         Map<Integer, MarketObservation> safeObservations =
             observations == null ? Collections.emptyMap() : observations;
         Map<Integer, MarketActivityAnalyzer.Signal> safeSignals =
             activitySignals == null ? Collections.emptyMap() : activitySignals;
+        Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> safeTrendSignals =
+            trendSignals == null ? Collections.emptyMap() : trendSignals;
 
         long now = Instant.now().getEpochSecond();
         int freshSides = 0;
@@ -501,7 +512,8 @@ public class HeoaFlipsPanel extends PluginPanel
             latestMetadata = safeMetadata;
             latestObservations = safeObservations;
             latestActivitySignals = safeSignals;
-            scannerStatus.setText(opportunities.size() + " items with two fresh price sides • ranked by estimated net/item");
+            latestTrendSignals = safeTrendSignals;
+            scannerStatus.setText(opportunities.size() + " items with two fresh price sides • horizon trend filters applied");
             renderOpportunities(opportunities);
             output.setText(renderedFeed);
             output.setCaretPosition(0);
@@ -623,13 +635,19 @@ public class HeoaFlipsPanel extends PluginPanel
         scannerRows.repaint();
     }
 
+    private MarketTrendAnalyzer.Signal trendSignal(int itemId)
+    {
+        Map<String, MarketTrendAnalyzer.Signal> byHorizon = latestTrendSignals.get(itemId);
+        return byHorizon == null ? null : byHorizon.get(strategyTimeframe);
+    }
+
     private void renderOpportunities(List<Opportunity> opportunities)
     {
         scannerRows.removeAll();
         List<Opportunity> ranked = new ArrayList<>();
         for (Opportunity opportunity : opportunities)
         {
-            MarketActivityAnalyzer.Signal signal = latestActivitySignals.get(opportunity.itemId);
+            MarketTrendAnalyzer.Signal signal = trendSignal(opportunity.itemId);
             if (StrategyAdvisor.isAllowed(opportunity.netPerItem, signal,
                 strategyTimeframe, strategyRisk))
             {
@@ -639,9 +657,9 @@ public class HeoaFlipsPanel extends PluginPanel
         ranked.sort((left, right) ->
         {
             double leftScore = StrategyAdvisor.score(left.netPerItem,
-                latestActivitySignals.get(left.itemId), strategyTimeframe);
+                trendSignal(left.itemId), strategyTimeframe);
             double rightScore = StrategyAdvisor.score(right.netPerItem,
-                latestActivitySignals.get(right.itemId), strategyTimeframe);
+                trendSignal(right.itemId), strategyTimeframe);
             return Double.compare(rightScore, leftScore);
         });
 
@@ -657,7 +675,7 @@ public class HeoaFlipsPanel extends PluginPanel
             for (int i = 0; i < count; i++)
             {
                 Opportunity opportunity = ranked.get(i);
-                MarketActivityAnalyzer.Signal activity = latestActivitySignals.get(opportunity.itemId);
+                MarketTrendAnalyzer.Signal activity = trendSignal(opportunity.itemId);
                 JPanel card = new JPanel();
                 card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
                 card.setBorder(BorderFactory.createCompoundBorder(
@@ -680,8 +698,11 @@ public class HeoaFlipsPanel extends PluginPanel
                 card.add(new JLabel("Recent sell reference: " + formatPrice(opportunity.sellPrice)));
                 card.add(new JLabel("Target trade window: " + strategyTimeframe
                     + " (not a guaranteed fill time)"));
-                card.add(new JLabel("Risk: " + strategyRisk + " • "
-                    + (activity == null ? "activity baseline building" : activity.getDisplayLabel())));
+                String trendLabel = activity == null || !activity.hasData()
+                    ? "warming up horizon history"
+                    : activity.getLevel().name().replace('_', ' ').toLowerCase(java.util.Locale.ROOT)
+                        + String.format(" (%.2f%% trend)", activity.getPriceChangePercent());
+                card.add(new JLabel("Risk: " + strategyRisk + " • " + trendLabel));
                 card.add(new JLabel("Market data age: " + opportunity.ageSeconds + "s"
                     + (opportunity.buyLimit == null ? " • buy limit unknown"
                         : " • 4h limit " + String.format("%,d", opportunity.buyLimit))));
