@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import javax.swing.BorderFactory;
@@ -85,6 +86,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JButton refreshButton = new JButton("Refresh market data");
     private Runnable refreshAction = () -> { };
     private BiConsumer<Integer, String> historyAction = (itemId, lookback) -> { };
+    private Consumer<QuickSetTrade> quickSetAction = trade -> { };
 
     public HeoaFlipsPanel()
     {
@@ -376,6 +378,11 @@ public class HeoaFlipsPanel extends PluginPanel
     public void setHistoryAction(BiConsumer<Integer, String> historyAction)
     {
         this.historyAction = historyAction;
+    }
+
+    public void setQuickSetAction(Consumer<QuickSetTrade> action)
+    {
+        this.quickSetAction = action == null ? trade -> { } : action;
     }
 
     public void showHistory(int itemId, String itemName, String lookback, List<MarketHistoryPoint> points)
@@ -764,7 +771,15 @@ public class HeoaFlipsPanel extends PluginPanel
                 JButton historyButton = new JButton("Price history");
                 historyButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
                 historyButton.addActionListener(event -> historyAction.accept(opportunity.itemId, "7d"));
+                JButton useTradeButton = new JButton("Set active trade");
+                useTradeButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
+                useTradeButton.setEnabled(quantity > 0L);
+                useTradeButton.setToolTipText("Select this recommendation for the optional GE price/quantity keybind.");
+                useTradeButton.addActionListener(event -> quickSetAction.accept(new QuickSetTrade(
+                    opportunity.itemId, opportunity.name, opportunity.buyPrice, opportunity.sellPrice,
+                    quantity, Math.max(0L, Instant.now().getEpochSecond() - opportunity.ageSeconds))));
                 JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 1));
+                actions.add(useTradeButton);
                 actions.add(historyButton);
                 card.add(actions);
                 card.setAlignmentX(LEFT_ALIGNMENT);
