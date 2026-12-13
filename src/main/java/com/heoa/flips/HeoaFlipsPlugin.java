@@ -156,11 +156,11 @@ public class HeoaFlipsPlugin extends Plugin
         panel.setQuickSetAction(trade ->
         {
             activeQuickSetTrade = trade;
-            panel.setSecondaryStatus("Active quick-entry: " + trade.getItemName()
+            panel.setSecondaryStatus("Active recommendation: " + trade.getItemName()
                 + " • buy " + String.format("%,d", trade.getBuyPrice())
                 + " / sell " + String.format("%,d", trade.getSellPrice())
                 + " • quantity " + String.format("%,d", trade.getBuyQuantity())
-                + ". Open its GE offer and use the configured key.");
+                + ". Open this item manually in the GE and compare the displayed values before placing any offer.");
         });
         panel.setHistoryAction((itemId, lookback) -> marketDataClient.fetchTimeseries(itemId, lookback,
             points ->
@@ -230,24 +230,6 @@ public class HeoaFlipsPlugin extends Plugin
         }
         panel = null;
         requestInFlight = false;
-    }
-
-    private long getInventoryQuantity(int itemId)
-    {
-        ItemContainer inventory = client.getItemContainer(InventoryID.INVENTORY);
-        if (inventory == null)
-        {
-            return 0L;
-        }
-        long quantity = 0L;
-        for (Item item : inventory.getItems())
-        {
-            if (item != null && item.getId() == itemId && item.getQuantity() > 0)
-            {
-                quantity += item.getQuantity();
-            }
-        }
-        return quantity;
     }
 
     private void seedExistingOffers()
