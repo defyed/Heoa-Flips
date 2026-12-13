@@ -51,7 +51,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JLabel capitalStatus = new JLabel("Available GP: waiting for RuneLite account data...");
     private final JLabel periodProfitLabel = new JLabel("— GP");
-    private final JLabel hourlyTargetLabel = new JLabel("1H realized: waiting for observed sell fills • target 1,000,000 GP/hr");
+    private final JLabel hourlyTargetLabel = new JLabel("Tracked 1H realized: waiting for matched sales • target 1,000,000 GP/hr");
     private final JLabel threeHourTargetLabel = new JLabel("3H average: waiting for observed sell fills");
     private final JLabel unrealizedLabel = new JLabel("Unrealized: awaiting tracked purchases");
     private String strategyTimeframe = "2h";
@@ -343,14 +343,14 @@ public class HeoaFlipsPanel extends PluginPanel
             String oneHour = oneHourSellFills > 0 ? formatSignedGp(realizedLastHourGp)
                 : "No completed sell fills";
             long progress = Math.round((double) realizedLastHourGp / 1_000_000.0d * 100.0d);
-            hourlyTargetLabel.setText("1H realized: " + oneHour + " • target 1,000,000 GP/hr"
+            hourlyTargetLabel.setText("Tracked 1H realized: " + oneHour + " • target 1,000,000 GP/hr"
                 + (oneHourSellFills > 0 ? " (" + progress + "%)" : ""));
             hourlyTargetLabel.setForeground(oneHourSellFills > 0 && realizedLastHourGp >= 1_000_000L
                 ? new java.awt.Color(35, 145, 75) : javax.swing.UIManager.getColor("Label.foreground"));
             String threeHour = threeHourSellFills > 0
                 ? formatSignedGp(realizedLastThreeHoursGp / 3L) + "/hr average"
-                : "No completed sell fills in 3h";
-            threeHourTargetLabel.setText("3H average: " + threeHour);
+                : "No matched sales in 3h";
+            threeHourTargetLabel.setText("Tracked 3H average: " + threeHour);
         });
     }
 
@@ -819,7 +819,7 @@ public class HeoaFlipsPanel extends PluginPanel
                 HourlyOpportunityEstimator.Estimate hourlyEstimate = hourlyEstimates.get(opportunity.itemId);
                 card.add(new JLabel(hourlyEstimate == null || !hourlyEstimate.isAvailable()
                     ? "Hourly GP potential: unavailable (" + (hourlyEstimate == null ? "no volume data" : hourlyEstimate.getReason()) + ")"
-                    : "Liquidity-based potential: " + formatSignedGp(hourlyEstimate.getEstimatedNetGp())
+                    : "Volume-based estimate (not a fill prediction): " + formatSignedGp(hourlyEstimate.getEstimatedNetGp())
                         + "/hr • ~" + String.format("%,d", hourlyEstimate.getEstimatedQuantity())
                         + " items/hr (" + hourlyEstimate.getParticipationPercent() + "% volume share)"));
                 String limitText = opportunity.buyLimit == null || opportunity.buyLimit <= 0
