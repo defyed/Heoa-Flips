@@ -18,13 +18,15 @@ Steezy Flips is an unofficial Old School RuneScape companion. It is not affiliat
 - Basic Grand Exchange tax-aware net-profit calculation with unit tests.
 
 **Milestone 2 — local market and offer intelligence (in progress):**
-- Read-only listener for RuneLite Grand Exchange offer-change events.
+- Listener for RuneLite Grand Exchange offer-change events; offer-state monitoring remains read-only.
 - Captures positive fill deltas for the user's own offers, including partial fills.
 - Seeds existing offers at startup to avoid counting old filled quantities as new trades.
 - Shows a bounded, session-only fill journal in the sidebar.
 - Sidebar market scanner is now placed first, ranking items with two fresh price sides by indicative estimated net GP per item.
 - Scanner rows show low/high reference prices, data age, estimated net per item, and the published four-hour buy limit when available.
-- Buy/sell reference-price buttons copy a value to the clipboard for the player to paste manually; they do not interact with the game.
+- Buy/sell reference-price buttons copy a value to the clipboard for manual use.
+- Optional GE quick-entry: after the player explicitly selects a fresh recommendation and opens the matching GE offer, the configured key fills the relevant quantity or price prompt. The player must review and confirm the offer; the plugin never clicks Buy/Sell, submits, cancels, or reprices an offer automatically.
+- Experimental GE item-search shortcut: while a fresh recommendation is active, the plugin attempts to seed the GE search result list with that item ID. This UI behavior still requires in-game verification.
 - Scanner search looks through the loaded item catalogue by name or exact item ID, including items that are not currently ranked as opportunities.
 - Catalogue results show item ID, membership status, buy limit, and only price sides that pass the freshness check; a flip estimate appears only when both sides are fresh.
 - Catalogue search shows up to 30 matching items at a time.
@@ -74,7 +76,7 @@ The GrandExchange.com API is useful for research and historical comparison, but 
 
 ## RuneLite and game-integrity boundary
 
-The RuneLite integration is a read-only research companion. It must not automate mouse or keyboard input, type prices into the game, submit or cancel offers, or otherwise perform in-game actions for the player. Clipboard copy is a convenience only; the player manually pastes and reviews each value. Third-party network access is opt-in and disabled by default. Network requests must be asynchronous and must not block the client thread.
+The RuneLite integration is a human-controlled research companion. Offer monitoring is read-only. An optional, explicitly user-triggered keybind can fill a numeric value into the currently open matching GE prompt after the player selects a recommendation; it does not click buttons, submit offers, cancel offers, or otherwise make trade decisions. The player reviews and confirms every offer. Clipboard copy remains available as a manual alternative. Third-party network access is opt-in and disabled by default. Network requests must be asynchronous and must not block the client thread.
 
 ## Development and verification
 
