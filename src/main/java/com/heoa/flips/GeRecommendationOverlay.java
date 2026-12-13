@@ -11,6 +11,7 @@ import net.runelite.api.Client;
 import net.runelite.api.VarPlayer;
 import net.runelite.api.Varbits;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.ComponentID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
@@ -46,9 +47,17 @@ final class GeRecommendationOverlay extends Overlay
         {
             return null;
         }
+        long now = System.currentTimeMillis() / 1000L;
+        if (trade.getObservedAtEpochSeconds() <= 0L
+            || now < trade.getObservedAtEpochSeconds()
+            || now - trade.getObservedAtEpochSeconds() > 180L)
+        {
+            return null;
+        }
 
         Widget root = client.getWidget(InterfaceID.GeOffers.UNIVERSE);
         Widget itemDescription = client.getWidget(InterfaceID.GeOffers.SETUP_DESC);
+        Widget itemIcon = client.getWidget(InterfaceID.GeOffers.SETUP_GRAPHIC4);
         Widget marketPrice = client.getWidget(InterfaceID.GeOffers.SETUP_MARKETPRICE);
         if (root == null || root.isHidden() || itemDescription == null || itemDescription.isHidden())
         {
@@ -68,6 +77,14 @@ final class GeRecommendationOverlay extends Overlay
         if (itemBounds == null || itemBounds.isEmpty())
         {
             return null;
+        }
+        if (itemIcon != null && !itemIcon.isHidden())
+        {
+            Rectangle iconBounds = itemIcon.getBounds();
+            if (iconBounds != null && !iconBounds.isEmpty())
+            {
+                itemBounds = itemBounds.union(iconBounds);
+            }
         }
 
         Graphics2D g = (Graphics2D) graphics.create();
@@ -89,6 +106,21 @@ final class GeRecommendationOverlay extends Overlay
                     g.setStroke(new BasicStroke(2f));
                     g.drawRoundRect(priceBounds.x - 4, priceBounds.y - 3,
                         priceBounds.width + 8, priceBounds.height + 6, 8, 8);
+                }
+            }
+
+            Widget chatboxTitle = client.getWidget(ComponentID.CHATBOX_TITLE);
+            Widget chatboxInput = client.getWidget(ComponentID.CHATBOX_FULL_INPUT);
+            if (chatboxTitle != null && chatboxInput != null
+                && "Set a price for each item:".equals(chatboxTitle.getText())
+                && !chatboxInput.isHidden())
+            {
+                Rectangle inputBounds = chatboxInput.getBounds();
+                if (inputBounds != null && !inputBounds.isEmpty())
+                {
+                    g.setStroke(new BasicStroke(3f));
+                    g.drawRoundRect(inputBounds.x - 5, inputBounds.y - 4,
+                        inputBounds.width + 10, inputBounds.height + 8, 8, 8);
                 }
             }
 
