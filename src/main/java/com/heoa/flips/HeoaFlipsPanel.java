@@ -132,6 +132,11 @@ public class HeoaFlipsPanel extends PluginPanel
         recommendationHeader.add(itemSearch);
         recommendationPanel.add(recommendationHeader, BorderLayout.NORTH);
         recommendationPanel.add(scannerRows, BorderLayout.CENTER);
+        riskRows.add(new JLabel("No open-position loss alerts."));
+        JScrollPane riskScroll = new JScrollPane(riskRows);
+        riskScroll.setBorder(BorderFactory.createTitledBorder("OPEN POSITION EXIT ALERTS"));
+        riskScroll.setPreferredSize(new Dimension(300, 105));
+        recommendationPanel.add(riskScroll, BorderLayout.SOUTH);
         JScrollPane recommendationsScroll = new JScrollPane(recommendationPanel);
         recommendationsScroll.setBorder(null);
         recommendationsScroll.getVerticalScrollBar().setUnitIncrement(14);
