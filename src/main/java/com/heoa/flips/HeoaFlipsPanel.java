@@ -9,18 +9,21 @@ import java.awt.datatransfer.StringSelection;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -49,6 +52,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JTextArea fillsOutput = new JTextArea();
     private final JButton refreshButton = new JButton("Refresh market data");
     private Runnable refreshAction = () -> { };
+    private BiConsumer<Integer, String> historyAction = (itemId, lookback) -> { };
 
     public HeoaFlipsPanel()
     {
@@ -136,6 +140,51 @@ public class HeoaFlipsPanel extends PluginPanel
     public void setRefreshAction(Runnable refreshAction)
     {
         this.refreshAction = refreshAction;
+    }
+
+    public void setHistoryAction(BiConsumer<Integer, String> historyAction)
+    {
+        this.historyAction = historyAction;
+    }
+
+    public void showHistory(int itemId, String itemName, String lookback, List<MarketHistoryPoint> points)
+    {
+        List<MarketHistoryPoint> safePoints = points == null ? Collections.emptyList() : points;
+        StringBuilder text = new StringBuilder();
+        text.append(itemName).append(" — ").append(lookback).append(" history\\n")
+            .append("Historical aggregates, not live offers or guaranteed fill prices.\\n")
+            .append("Points returned: ").append(safePoints.size()).append("\\n\\n");
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM d, HH:mm")
+            .withZone(ZoneId.systemDefault());
+        for (int i = safePoints.size() - 1; i >= 0; i--)
+        {
+            MarketHistoryPoint point = safePoints.get(i);
+            text.append(formatter.format(Instant.ofEpochSecond(point.getTimestamp())))
+                .append(" | avg buy: ").append(formatDecimal(point.getAverageHighPrice()))
+                .append(" | avg sell: ").append(formatDecimal(point.getAverageLowPrice()))
+                .append(" | buy vol: ").append(formatVolume(point.getHighPriceVolume()))
+                .append(" | sell vol: ").append(formatVolume(point.getLowPriceVolume())).append("\\n");
+        }
+        if (safePoints.isEmpty())
+        {
+            text.append("No historical observations were returned for this item and range.");
+        }
+        final String rendered = text.toString();
+        SwingUtilities.invokeLater(() ->
+        {
+            JTextArea area = new JTextArea(rendered, 22, 58);
+            area.setEditable(false);
+            area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
+            area.setCaretPosition(0);
+            JOptionPane.showMessageDialog(this, new JScrollPane(area),
+                "Heoa-Flips — " + itemName + " history", JOptionPane.INFORMATION_MESSAGE);
+        });
+    }
+
+    public void showHistoryError(String message)
+    {
+        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, message,
+            "Historical data unavailable", JOptionPane.WARNING_MESSAGE));
     }
 
     public void setDisabled()
@@ -341,6 +390,10 @@ public class HeoaFlipsPanel extends PluginPanel
                 }
 
                 JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
+                JButton historyButton = new JButton("7-day history");
+                historyButton.setToolTipText("Load historical average prices and traded volumes for this item.");
+                historyButton.addActionListener(event -> historyAction.accept(item.getId(), "7d"));
+                actions.add(historyButton);
                 if (lowFresh)
                 {
                     JButton copyBuy = new JButton("Copy low-side");
@@ -480,6 +533,16 @@ public class HeoaFlipsPanel extends PluginPanel
             fillsOutput.setText(rendered);
             fillsOutput.setCaretPosition(0);
         });
+    }
+
+    private static String formatDecimal(java.math.BigDecimal value)
+    {
+        return value == null ? "n/a" : String.format("%,.2f gp", value);
+    }
+
+    private static String formatVolume(Long value)
+    {
+        return value == null ? "n/a" : String.format("%,d", value);
     }
 
     private static String formatPrice(Long value)
