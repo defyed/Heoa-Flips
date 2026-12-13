@@ -78,7 +78,7 @@ public final class StrategyAdvisor
     }
 
     /** Uses an independently accumulated data window for the selected horizon. */
-    public static boolean isAllowed(long netPerItem, MarketTrendAnalyzer.Signal signal,
+    public static boolean isAllowedTrend(long netPerItem, MarketTrendAnalyzer.Signal signal,
                                     String timeframe, String risk)
     {
         if (netPerItem <= 0L) return false;
@@ -101,7 +101,7 @@ public final class StrategyAdvisor
         return true;
     }
 
-    public static double score(long netPerItem, MarketTrendAnalyzer.Signal signal,
+    public static double scoreTrend(long netPerItem, MarketTrendAnalyzer.Signal signal,
                                String timeframe)
     {
         if (netPerItem <= 0L) return 0.0d;
