@@ -69,6 +69,7 @@ public class HeoaFlipsPlugin extends Plugin
     private volatile boolean mappingLoaded;
     private volatile boolean requestInFlight;
     private long lastOfferUiUpdateMillis;
+    private long lastOwnedUiUpdateMillis;
     private boolean ownedContainersSeeded;
 
     @Provides
@@ -206,6 +207,11 @@ public class HeoaFlipsPlugin extends Plugin
             lastOfferUiUpdateMillis = now;
             refreshActiveOfferReviews();
         }
+        if (now - lastOwnedUiUpdateMillis >= 5000L)
+        {
+            lastOwnedUiUpdateMillis = now;
+            refreshOwnedItemReviews();
+        }
     }
 
     private void refreshActiveOfferReviews()
@@ -255,7 +261,6 @@ public class HeoaFlipsPlugin extends Plugin
             }
         }
         currentPanel.showActiveOffers(reviews);
-        refreshOwnedItemReviews();
     }
 
     private void seedOwnedContainers()
