@@ -48,10 +48,14 @@ public class HeoaFlipsPanel extends PluginPanel
 
     private final JLabel status = new JLabel("Market data is disabled. Enable it in Steezy Flips settings.");
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
+    private final JLabel capitalStatus = new JLabel("Available GP: waiting for RuneLite account data...");
     private final JLabel periodProfitLabel = new JLabel("— GP");
     private final JLabel unrealizedLabel = new JLabel("Unrealized: awaiting tracked purchases");
     private String strategyTimeframe = "2h";
     private String strategyRisk = "Medium";
+    private long availableCapitalGp;
+    private int availableGeSlots;
+    private boolean bankCapitalObserved;
     private Runnable profitTimeframeAction = () -> { };
     private java.util.function.BiConsumer<String, String> strategySettingsAction = (timeframe, risk) -> { };
     private JPanel timeframeButtons;
@@ -133,6 +137,7 @@ public class HeoaFlipsPanel extends PluginPanel
         JPanel recommendationHeader = new JPanel();
         recommendationHeader.setLayout(new BoxLayout(recommendationHeader, BoxLayout.Y_AXIS));
         recommendationHeader.add(scannerStatus);
+        recommendationHeader.add(capitalStatus);
         recommendationHeader.add(itemSearch);
         recommendationPanel.add(recommendationHeader, BorderLayout.NORTH);
         recommendationPanel.add(scannerRows, BorderLayout.CENTER);
@@ -237,6 +242,20 @@ public class HeoaFlipsPanel extends PluginPanel
     public void setRefreshAction(Runnable refreshAction)
     {
         this.refreshAction = refreshAction;
+    }
+
+    public void setCapitalSnapshot(long availableGp, int freeSlots, boolean bankSnapshotObserved)
+    {
+        availableCapitalGp = Math.max(0L, availableGp);
+        availableGeSlots = Math.max(0, Math.min(8, freeSlots));
+        bankCapitalObserved = bankSnapshotObserved;
+        SwingUtilities.invokeLater(() ->
+        {
+            capitalStatus.setText("Available GP: " + formatPrice(availableCapitalGp)
+                + " • free GE slots: " + availableGeSlots
+                + (bankCapitalObserved ? " • bank included" : " • inventory cash only"));
+            applyScannerFilter();
+        });
     }
 
     public void setProfitTimeframeAction(Runnable action)
@@ -686,16 +705,32 @@ public class HeoaFlipsPanel extends PluginPanel
                 name.setFont(name.getFont().deriveFont(Font.BOLD, 13f));
                 JLabel buy = new JLabel("BUY at: " + formatPrice(opportunity.buyPrice));
                 buy.setFont(buy.getFont().deriveFont(Font.BOLD, 12f));
-                JLabel profit = new JLabel(formatSignedGp(opportunity.netPerItem));
+                CapitalPlanner.Risk sizingRisk = "Low".equals(strategyRisk) ? CapitalPlanner.Risk.LOW
+                    : "High".equals(strategyRisk) ? CapitalPlanner.Risk.AGGRESSIVE
+                        : CapitalPlanner.Risk.BALANCED;
+                CapitalPlanner.Plan sizing = opportunity.buyLimit != null && opportunity.buyLimit > 0
+                    ? CapitalPlanner.plan(availableCapitalGp, availableGeSlots, sizingRisk,
+                        opportunity.buyPrice, opportunity.buyLimit)
+                    : null;
+                long quantity = sizing == null ? 0L : sizing.getQuantity();
+                long totalProfit = quantity > 0L && opportunity.netPerItem > Long.MAX_VALUE / quantity
+                    ? Long.MAX_VALUE : opportunity.netPerItem * quantity;
+                JLabel profit = new JLabel(quantity > 0L
+                    ? formatSignedGp(totalProfit) : "Total profit: unavailable");
                 profit.setFont(profit.getFont().deriveFont(Font.BOLD, 13f));
-                profit.setForeground(opportunity.netPerItem > 0L
+                profit.setForeground(quantity > 0L
                     ? new java.awt.Color(35, 145, 75)
-                    : opportunity.netPerItem < 0L ? new java.awt.Color(190, 55, 55)
-                        : javax.swing.UIManager.getColor("Label.foreground"));
+                    : javax.swing.UIManager.getColor("Label.foreground"));
                 card.add(name);
                 card.add(buy);
                 card.add(profit);
+                card.add(new JLabel("Suggested quantity: "
+                    + (quantity > 0L ? String.format("%,d", quantity) : "unavailable")));
+                card.add(new JLabel("Estimated buy cost: "
+                    + (sizing == null || quantity <= 0L ? "unavailable" : formatPrice(sizing.getCapitalGp()))));
                 card.add(new JLabel("Recent sell reference: " + formatPrice(opportunity.sellPrice)));
+                card.add(new JLabel("Buy-limit cap: " + (opportunity.buyLimit == null || opportunity.buyLimit <= 0
+                    ? "unknown" : String.format("%,d per 4h (remaining allowance not verified)", opportunity.buyLimit))));
                 card.add(new JLabel("Target trade window: " + strategyTimeframe
                     + " (not a guaranteed fill time)"));
                 String trendLabel = activity == null || !activity.hasData()
