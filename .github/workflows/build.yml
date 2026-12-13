@@ -28,5 +28,6 @@ jobs:
           path: |
             build/libs/heoa-flips-test.jar
             Run-Heoa-Flips-Test.bat
+            Run-Steezy-Flips-Test.bat
           if-no-files-found: error
           retention-days: 14
