@@ -14,6 +14,7 @@ repositories {
 }
 
 def runeLiteVersion = 'latest.release'
+def pluginMainClass = 'com.heoa.flips.HeoaFlipsDevLauncher'
 
 group = 'com.heoa'
 version = '0.1.0'
@@ -31,4 +32,34 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
     useJUnit()
+}
+
+// Mirrors RuneLite's official example-plugin development launcher pattern.
+// This is for local testing only, not the production distribution.
+tasks.register('run', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = pluginMainClass
+    jvmArgs '-ea'
+    args '--developer-mode', '--debug'
+}
+
+tasks.register('testPluginJar', Jar) {
+    dependsOn test
+    manifest {
+        attributes('Main-Class': pluginMainClass, 'Multi-Release': true)
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from sourceSets.main.output
+    from sourceSets.test.output
+    from {
+        configurations.testRuntimeClasspath.collect { file ->
+            file.isDirectory() ? file : zipTree(file)
+        }
+    }
+    exclude 'META-INF/INDEX.LIST'
+    exclude 'META-INF/*.SF'
+    exclude 'META-INF/*.DSA'
+    exclude 'META-INF/*.RSA'
+    exclude '**/module-info.class'
+    archiveFileName.set('heoa-flips-test.jar')
 }
