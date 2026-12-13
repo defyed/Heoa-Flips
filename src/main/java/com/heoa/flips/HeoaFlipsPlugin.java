@@ -50,6 +50,7 @@ public class HeoaFlipsPlugin extends Plugin
     private MarketDataClient marketDataClient;
 
     private final GeFillTracker fillTracker = new GeFillTracker();
+    private final MarketActivityAnalyzer activityAnalyzer = new MarketActivityAnalyzer();
     private final Deque<GeFillTracker.FillDelta> recentFills = new ArrayDeque<>();
 
     private HeoaFlipsPanel panel;
@@ -57,6 +58,7 @@ public class HeoaFlipsPlugin extends Plugin
     private ScheduledExecutorService scheduler;
     private volatile Map<Integer, ItemMetadata> metadata = Collections.emptyMap();
     private volatile Map<Integer, MarketObservation> observations = Collections.emptyMap();
+    private volatile Map<Integer, MarketActivityAnalyzer.Signal> activitySignals = Collections.emptyMap();
     private volatile boolean mappingLoaded;
     private volatile boolean requestInFlight;
 
@@ -70,6 +72,7 @@ public class HeoaFlipsPlugin extends Plugin
     protected void startUp()
     {
         fillTracker.clear();
+        activityAnalyzer.clear();
         recentFills.clear();
         seedExistingOffers();
 
@@ -113,6 +116,7 @@ public class HeoaFlipsPlugin extends Plugin
     {
         stopScheduler();
         fillTracker.clear();
+        activityAnalyzer.clear();
         recentFills.clear();
         if (navigationButton != null)
         {
@@ -226,6 +230,7 @@ public class HeoaFlipsPlugin extends Plugin
         else
         {
             stopScheduler();
+            activitySignals = Collections.emptyMap();
             if (panel != null)
             {
                 panel.setDisabled();
@@ -311,11 +316,37 @@ public class HeoaFlipsPlugin extends Plugin
         marketDataClient.fetchLatest(result ->
         {
             observations = result;
-            requestInFlight = false;
-            if (panel != null && config.enableMarketData())
+            if (!config.enableMarketData())
             {
-                panel.showData(metadata, observations);
+                requestInFlight = false;
+                return;
             }
+
+            marketDataClient.fetchFiveMinuteVolume(volumeResult ->
+            {
+                if (config.enableMarketData())
+                {
+                    Map<Integer, MarketActivityAnalyzer.Signal> updatedSignals = new java.util.HashMap<>();
+                    for (MarketVolumeObservation volume : volumeResult.values())
+                    {
+                        updatedSignals.put(volume.getItemId(), activityAnalyzer.observe(volume));
+                    }
+                    activitySignals = Collections.unmodifiableMap(updatedSignals);
+                }
+                requestInFlight = false;
+                if (panel != null && config.enableMarketData())
+                {
+                    panel.showData(metadata, observations, activitySignals);
+                }
+            }, volumeError ->
+            {
+                requestInFlight = false;
+                if (panel != null && config.enableMarketData())
+                {
+                    panel.showData(metadata, observations, activitySignals);
+                    panel.setSecondaryStatus("Volume feed unavailable; activity signals may be stale.");
+                }
+            });
         }, error ->
         {
             requestInFlight = false;
