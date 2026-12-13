@@ -269,6 +269,17 @@ public class HeoaFlipsPlugin extends Plugin
             return;
         }
 
+        // A newly placed BUY offer is the user's "buy this item" action.
+        // Advance the queue immediately; do not wait hours for the order to fill.
+        if (event.getOffer().getState() == GrandExchangeOfferState.BUYING)
+        {
+            HeoaFlipsPanel currentPanel = panel;
+            if (currentPanel != null)
+            {
+                currentPanel.advanceRecommendationAfterBuyPlaced(event.getOffer().getItemId());
+            }
+        }
+
         GeFillTracker.FillDelta fill = fillTracker.observe(
             event.getSlot(), snapshot, System.currentTimeMillis());
         if (fill != null)
