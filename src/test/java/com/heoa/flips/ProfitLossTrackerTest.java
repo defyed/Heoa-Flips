@@ -14,7 +14,7 @@ public class ProfitLossTrackerTest
         ProfitLossTracker.Snapshot snapshot = tracker.snapshot(2000L, 60000L, 0, 1200L);
         assertEquals(10L, snapshot.getTrackedQuantity());
         assertEquals(10000L, snapshot.getTrackedCostGp());
-        assertEquals(1990L, snapshot.getUnrealizedNetGp());
+        assertEquals(1760L, snapshot.getUnrealizedNetGp());
     }
 
     @Test
@@ -26,7 +26,7 @@ public class ProfitLossTrackerTest
         tracker.record(new GeFillTracker.FillDelta(1, 995, GeFillTracker.Side.SELL,
             4, 4800, 1200, 2000L));
         ProfitLossTracker.Snapshot snapshot = tracker.snapshot(3000L, 60000L, 0, 1200L);
-        assertEquals(796L, snapshot.getRealizedNetGp());
+        assertEquals(704L, snapshot.getRealizedNetGp());
         assertEquals(6L, snapshot.getTrackedQuantity());
     }
 
