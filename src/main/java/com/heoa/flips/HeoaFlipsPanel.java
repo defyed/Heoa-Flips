@@ -1025,6 +1025,13 @@ public class HeoaFlipsPanel extends PluginPanel
             tint = new java.awt.Color(220, 45, 45, 28);
             statusText = "CANCEL / REPRICE REVIEW";
         }
+        else if (offer.getAdvice() != null
+            && offer.getAdvice().getAction() == OfferAdvisor.Action.BUY_REPRICE_SUGGESTED)
+        {
+            accent = new java.awt.Color(35, 145, 105);
+            tint = new java.awt.Color(35, 145, 105, 28);
+            statusText = "PROFIT-CHECKED REPRICE OPTION";
+        }
         else if (offer.getAgeSeconds() >= 600L
             || (offer.getAdvice() != null
                 && (offer.getAdvice().getAction() == OfferAdvisor.Action.BUY_PRICE_BELOW_RECENT_RANGE
@@ -1067,6 +1074,11 @@ public class HeoaFlipsPanel extends PluginPanel
             + " • filled " + offer.getFilledQuantity() + "/" + offer.getTotalQuantity()
             + " • age " + formatAge(offer.getAgeSeconds())));
         card.add(new JLabel(detail));
+        if (offer.getAdvice() != null && offer.getAdvice().getSuggestedPrice() != null)
+        {
+            card.add(new JLabel("Indicative buy review: " + formatPrice(offer.getAdvice().getSuggestedPrice())
+                + " • recent trade reference only; manually review before changing the offer."));
+        }
         return card;
     }
 
