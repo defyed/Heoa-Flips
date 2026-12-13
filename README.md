@@ -33,9 +33,9 @@ Steezy Flips is an unofficial Old School RuneScape companion. It is not affiliat
 - Timeframe strategy uses separate rolling evidence windows: 5m compares consecutive five-minute buckets; 30m compares six-bucket windows; 2h, 8h, and 24h compare hourly windows. Long-horizon signals remain unavailable until enough distinct buckets have accumulated (up to 48 hourly buckets for a 24h comparison). Repeated observations of the same bucket are ignored.
 - Horizon trend scoring combines completed-trade average prices and observed buy/sell volumes. Low, Medium, and High risk apply different filters to those selected-horizon signals. These are evidence-based heuristics, not a machine-learning predictor or guaranteed direction forecast.
 - Active GE offers are reviewed from the RuneLite client on game ticks, with the display refreshed about once per second. Reviews compare the player's offer price with fresh completed-trade references and warn about stale data, unusually high/low prices, and sell pressure. They never change an offer.
-- Recommendation cards now size a suggested quantity from detected inventory coins, the most recently observed bank coins (when the bank has been opened), free GE slots, the selected risk setting, and the published four-hour item limit. They show total estimated profit and buy cost for that quantity. The displayed buy-limit figure is the published cap, not a verified remaining allowance: purchases made before the plugin began tracking are not yet reconciled, so this must be treated as provisional.
+- Recommendation cards size a suggested quantity from detected inventory coins, the most recently observed bank coins (when the bank has been opened), free GE slots, the selected risk setting, and the item's four-hour buy limit. They show total estimated profit and buy cost for that quantity. Buy-limit history is saved locally per character; observed completed purchases and remaining quantities on active buy offers reduce the current allowance. On first use, prior purchases are unknown, so the card labels its quantity cap provisional until a four-hour safety warmup completes.
 - Inventory and equipped items are tracked locally; bank contents are added when RuneLite reports the bank container. The panel estimates potential liquidation value after GE tax only when the sell-side reference is fresh. A bank snapshot is labelled with its age.
-- The realized/unrealized FIFO ledger is stored locally per RuneLite character. The recent-fill journal and rolling market-trend warmup history are session-local and reset when the plugin restarts. No account identifier or offer history is uploaded.
+- The realized/unrealized FIFO ledger and buy-limit history are stored locally per RuneLite character. The recent-fill journal and rolling market-trend warmup history are session-local and reset when the plugin restarts. No account identifier or offer history is uploaded.
 
 This is an early development build. The user has previously loaded earlier test bundles inside a RuneLite game session; this newer strategy build still requires in-game verification. The repository includes a local development launcher and Windows batch file; the test bundle launches the official RuneLite client separately with a dedicated `heoa-test` profile. It is not a Jagex Launcher or Plugin Hub installation. Do not treat it as a finished or profitable trading system.
 
@@ -50,11 +50,10 @@ This is an early development build. The user has previously loaded earlier test 
 
 ## Planned capabilities
 
-1. Persistent four-hour buy-limit usage tracking, including pending buy-offer quantities and unknown-history safeguards.
-2. Local persistence for rolling market history so timeframe signals survive restarts.
-3. More complete position reconciliation across inventory, equipment, bank, and GE offers.
-4. Liquidity-aware fill-time ranges, price slippage warnings, and cross-slot concentration controls.
-5. Paper trading and prediction scorecards before treating strategy rankings as actionable.
+1. Local persistence for rolling market history so timeframe signals survive restarts.
+2. More complete position reconciliation across inventory, equipment, bank, and GE offers.
+3. Liquidity-aware fill-time ranges, price slippage warnings, and cross-slot concentration controls.
+4. Paper trading and prediction scorecards before treating strategy rankings as actionable.
 
 ## Market data
 
