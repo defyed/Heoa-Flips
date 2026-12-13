@@ -76,4 +76,54 @@ public final class StrategyAdvisor
         }
         return netPerItem * multiplier;
     }
+
+    /** Uses an independently accumulated data window for the selected horizon. */
+    public static boolean isAllowed(long netPerItem, MarketTrendAnalyzer.Signal signal,
+                                    String timeframe, String risk)
+    {
+        if (netPerItem <= 0L) return false;
+        MarketTrendAnalyzer.Level level = signal == null
+            ? MarketTrendAnalyzer.Level.INSUFFICIENT_DATA : signal.getLevel();
+        if ("Low".equals(risk))
+        {
+            return level == MarketTrendAnalyzer.Level.FLAT
+                || level == MarketTrendAnalyzer.Level.RISING
+                || level == MarketTrendAnalyzer.Level.HEAVY_BUY_ACTIVITY;
+        }
+        if ("Medium".equals(risk))
+        {
+            return level != MarketTrendAnalyzer.Level.INSUFFICIENT_DATA
+                && level != MarketTrendAnalyzer.Level.FALLING
+                && level != MarketTrendAnalyzer.Level.HEAVY_SELL_ACTIVITY;
+        }
+        // High risk may consider a trade without a complete history window, but
+        // the ranking still penalizes missing or deteriorating evidence.
+        return true;
+    }
+
+    public static double score(long netPerItem, MarketTrendAnalyzer.Signal signal,
+                               String timeframe)
+    {
+        if (netPerItem <= 0L) return 0.0d;
+        MarketTrendAnalyzer.Level level = signal == null
+            ? MarketTrendAnalyzer.Level.INSUFFICIENT_DATA : signal.getLevel();
+        double multiplier;
+        switch (level)
+        {
+            case HEAVY_BUY_ACTIVITY: multiplier = 1.45d; break;
+            case RISING: multiplier = 1.30d; break;
+            case FLAT: multiplier = 1.00d; break;
+            case FALLING: multiplier = 0.55d; break;
+            case HEAVY_SELL_ACTIVITY: multiplier = 0.25d; break;
+            default: multiplier = 0.10d; break;
+        }
+        if (signal != null && signal.hasData())
+        {
+            multiplier += Math.min(0.20d, Math.max(0.0d, signal.getVolumeRatio() - 1.0d) * 0.04d);
+            // A rising market can improve a prospective exit reference, but
+            // very large moves are capped so a spike cannot dominate ranking.
+            multiplier += Math.max(-0.15d, Math.min(0.15d, signal.getPriceChangePercent() * 0.02d));
+        }
+        return netPerItem * multiplier;
+    }
 }
