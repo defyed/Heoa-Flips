@@ -48,6 +48,7 @@ import net.runelite.client.ui.NavigationButton;
 public class HeoaFlipsPlugin extends Plugin
 {
     private static final int MAX_SESSION_FILLS = 100;
+    private static final int MAX_HISTORY_SEED_ITEMS = 30;
 
     @Inject
     private Client client;
@@ -75,6 +76,8 @@ public class HeoaFlipsPlugin extends Plugin
     private final OwnedItemTracker ownedItemTracker = new OwnedItemTracker();
     private final Deque<GeFillTracker.FillDelta> recentFills = new ArrayDeque<>();
     private final Set<Integer> ignoredRiskItems = new HashSet<>();
+    private final Set<Integer> trendHistoryRequested = new HashSet<>();
+    private final Deque<Integer> trendHistoryQueue = new ArrayDeque<>();
 
     private HeoaFlipsPanel panel;
     private NavigationButton navigationButton;
@@ -88,6 +91,7 @@ public class HeoaFlipsPlugin extends Plugin
     private long lastOfferUiUpdateMillis;
     private long lastOwnedUiUpdateMillis;
     private boolean ownedContainersSeeded;
+    private boolean trendHistoryFetchInFlight;
     private String loadedLedgerAccount;
 
     @Provides
@@ -109,6 +113,9 @@ public class HeoaFlipsPlugin extends Plugin
         ownedContainersSeeded = false;
         recentFills.clear();
         ignoredRiskItems.clear();
+        trendHistoryRequested.clear();
+        trendHistoryQueue.clear();
+        trendHistoryFetchInFlight = false;
         seedExistingOffers();
 
         panel = new HeoaFlipsPanel();
@@ -177,6 +184,10 @@ public class HeoaFlipsPlugin extends Plugin
         ownedContainersSeeded = false;
         recentFills.clear();
         ignoredRiskItems.clear();
+        trendHistoryRequested.clear();
+        trendHistoryQueue.clear();
+        trendHistoryFetchInFlight = false;
+        buyLimitTracker.clear();
         if (navigationButton != null)
         {
             clientToolbar.removeNavigation(navigationButton);
@@ -627,6 +638,101 @@ public class HeoaFlipsPlugin extends Plugin
             offer.getTotalQuantity(), offer.getQuantitySold(), offer.getSpent(), side, true);
     }
 
+    private void seedHistoricalTrends()
+    {
+        if (panel == null || !config.enableMarketData() || metadata.isEmpty() || observations.isEmpty())
+        {
+            return;
+        }
+        List<OpportunitySeed> candidates = new ArrayList<>();
+        long now = System.currentTimeMillis() / 1000L;
+        for (MarketObservation observation : observations.values())
+        {
+            if (observation == null || !observation.isBuyFresh(now) || !observation.isSellFresh(now)
+                || observation.getInstantBuyPrice() == null || observation.getInstantSellPrice() == null)
+            {
+                continue;
+            }
+            long net = MarketMath.calculateNetProfit(observation.getInstantSellPrice(),
+                observation.getInstantBuyPrice());
+            if (net > 0L && !trendHistoryRequested.contains(observation.getItemId()))
+            {
+                candidates.add(new OpportunitySeed(observation.getItemId(), net));
+            }
+        }
+        candidates.sort((left, right) -> Long.compare(right.netPerItem, left.netPerItem));
+        for (OpportunitySeed candidate : candidates)
+        {
+            if (trendHistoryRequested.size() >= MAX_HISTORY_SEED_ITEMS)
+            {
+                break;
+            }
+            if (trendHistoryRequested.add(candidate.itemId))
+            {
+                trendHistoryQueue.addLast(candidate.itemId);
+            }
+        }
+        startNextTrendHistorySeed();
+    }
+
+    private void startNextTrendHistorySeed()
+    {
+        if (trendHistoryFetchInFlight || trendHistoryQueue.isEmpty() || panel == null
+            || !config.enableMarketData())
+        {
+            return;
+        }
+        Integer itemId = trendHistoryQueue.pollFirst();
+        if (itemId == null)
+        {
+            return;
+        }
+        trendHistoryFetchInFlight = true;
+        marketDataClient.fetchTimeseries(itemId, "7d", points ->
+        {
+            trendAnalyzer.seedHourlyHistory(itemId, points);
+            fetchShortTrendHistory(itemId);
+        }, error -> fetchShortTrendHistory(itemId));
+    }
+
+    private void fetchShortTrendHistory(int itemId)
+    {
+        if (panel == null || !config.enableMarketData())
+        {
+            trendHistoryFetchInFlight = false;
+            return;
+        }
+        marketDataClient.fetchTimeseries(itemId, "24h", points ->
+        {
+            trendAnalyzer.seedFiveMinuteHistory(itemId, points);
+            completeTrendHistorySeed();
+        }, error -> completeTrendHistorySeed());
+    }
+
+    private void completeTrendHistorySeed()
+    {
+        trendHistoryFetchInFlight = false;
+        refreshTrendSignals();
+        HeoaFlipsPanel currentPanel = panel;
+        if (currentPanel != null && config.enableMarketData())
+        {
+            currentPanel.showData(metadata, observations, activitySignals, trendSignals);
+        }
+        startNextTrendHistorySeed();
+    }
+
+    private static final class OpportunitySeed
+    {
+        private final int itemId;
+        private final long netPerItem;
+
+        private OpportunitySeed(int itemId, long netPerItem)
+        {
+            this.itemId = itemId;
+            this.netPerItem = netPerItem;
+        }
+    }
+
     private void refreshTrendSignals()
     {
         Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> updated = new java.util.HashMap<>();
@@ -649,6 +755,7 @@ public class HeoaFlipsPlugin extends Plugin
             {
                 panel.setSecondaryStatus("Some trend data could not refresh; using the last valid observations.");
             }
+            seedHistoricalTrends();
         }
     }
 
