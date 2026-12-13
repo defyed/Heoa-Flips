@@ -699,7 +699,7 @@ public class HeoaFlipsPanel extends PluginPanel
         {
             scannerRows.add(new JLabel("No trades currently match " + strategyRisk.toLowerCase()
                 + " risk for the " + strategyTimeframe + " window."));
-            scannerRows.add(new JLabel("Waiting for fresh prices and suitable activity."));
+            scannerRows.add(new JLabel("The selected horizon may still be warming up; stronger matching trend data is required for this risk setting."));
         }
         else
         {
@@ -751,8 +751,8 @@ public class HeoaFlipsPanel extends PluginPanel
                     : remainingLimit == null ? "unavailable"
                     : String.format("%,d remaining in current window", remainingLimit);
                 card.add(new JLabel("Buy-limit allowance: " + limitText));
-                card.add(new JLabel("Target trade window: " + strategyTimeframe
-                    + " (not a guaranteed fill time)"));
+                card.add(new JLabel("Market horizon: " + strategyTimeframe
+                    + " (not a fill-time prediction)"));
                 String trendLabel = activity == null || !activity.hasData()
                     ? "warming up horizon history"
                     : activity.getLevel().name().replace('_', ' ').toLowerCase(java.util.Locale.ROOT)
@@ -773,7 +773,7 @@ public class HeoaFlipsPanel extends PluginPanel
             }
         }
         scannerStatus.setText(ranked.size() + " matches • " + strategyTimeframe
-            + " target • " + strategyRisk + " risk");
+            + " market horizon • " + strategyRisk + " risk");
         scannerRows.revalidate();
         scannerRows.repaint();
     }
