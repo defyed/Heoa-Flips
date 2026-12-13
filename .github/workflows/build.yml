@@ -19,5 +19,12 @@ jobs:
           java-version: '17'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Compile Java 11-compatible plugin and run tests
-        run: gradle clean test
+      - name: Compile, test, and package Java 11-compatible plugin
+        run: gradle clean build
+      - name: Upload test plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: heoa-flips-plugin
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
