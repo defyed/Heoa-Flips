@@ -42,8 +42,8 @@ public interface HeoaFlipsConfig extends Config
 
     @ConfigItem(
         keyName = "quickEntryHotkey",
-        name = "Paste suggested GE price",
-        description = "Pastes the selected recommendation's buy price into the active GE numeric input. Default: E."
+        name = "Paste AI quantity / price",
+        description = "Pastes the AI quantity or buy price according to the active GE prompt. Default: E."
     )
     default Keybind quickEntryHotkey()
     {
