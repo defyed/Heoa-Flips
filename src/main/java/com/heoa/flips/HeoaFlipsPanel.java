@@ -869,68 +869,23 @@ public class HeoaFlipsPanel extends PluginPanel
                     BorderFactory.createEmptyBorder(5, 6, 5, 6)));
 
                 JLabel name = itemNameLabel(opportunity.itemId, opportunity.name);
-                name.setFont(name.getFont().deriveFont(Font.BOLD, 13f));
-                JLabel buy = new JLabel("BUY at: " + formatPrice(opportunity.buyPrice));
-                buy.setFont(buy.getFont().deriveFont(Font.BOLD, 12f));
-                Integer remainingLimit = latestRemainingLimits.get(opportunity.itemId);
-                Integer sizingLimit = buyLimitHistoryReady ? remainingLimit : opportunity.buyLimit;
-                CapitalPlanner.Plan sizing = sizingLimit != null && sizingLimit > 0
-                    ? CapitalPlanner.plan(availableCapitalGp, availableGeSlots, sizingRisk,
-                        opportunity.buyPrice, sizingLimit)
-                    : null;
-                long quantity = sizing == null ? 0L : sizing.getQuantity();
-                long totalProfit = quantity > 0L && opportunity.netPerItem > Long.MAX_VALUE / quantity
-                    ? Long.MAX_VALUE : opportunity.netPerItem * quantity;
-                JLabel profit = new JLabel(quantity > 0L
-                    ? formatSignedGp(totalProfit) : "Total profit: unavailable");
-                profit.setFont(profit.getFont().deriveFont(Font.BOLD, 13f));
-                profit.setForeground(quantity > 0L
-                    ? new java.awt.Color(35, 145, 75)
-                    : javax.swing.UIManager.getColor("Label.foreground"));
+                name.setFont(name.getFont().deriveFont(Font.BOLD, 14f));
                 card.add(name);
-                card.add(buy);
-                card.add(profit);
-                card.add(new JLabel("Suggested quantity: "
-                    + (quantity > 0L ? String.format("%,d", quantity) : "unavailable")));
-                card.add(new JLabel("Estimated buy cost: "
-                    + (sizing == null || quantity <= 0L ? "unavailable" : formatPrice(sizing.getCapitalGp()))));
-                long taxPerItem = MarketMath.calculateTax(opportunity.sellPrice, opportunity.name);
-                long totalTax = quantity > 0L && taxPerItem > Long.MAX_VALUE / quantity
-                    ? Long.MAX_VALUE : taxPerItem * quantity;
-                card.add(new JLabel("Estimated GE tax: " + formatPrice(taxPerItem)
-                    + "/item • " + formatPrice(totalTax) + " at suggested quantity"));
 
-                HourlyOpportunityEstimator.Estimate hourlyEstimate = hourlyEstimates.get(opportunity.itemId);
-                card.add(new JLabel(hourlyEstimate == null || !hourlyEstimate.isAvailable()
-                    ? "Hourly GP potential: unavailable (" + (hourlyEstimate == null ? "no volume data" : hourlyEstimate.getReason()) + ")"
-                    : "Volume-based estimate (not a fill prediction): " + formatSignedGp(hourlyEstimate.getEstimatedNetGp())
-                        + "/hr • ~" + String.format("%,d", hourlyEstimate.getEstimatedQuantity())
-                        + " items/hr (" + hourlyEstimate.getParticipationPercent() + "% volume share)"));
-                String limitText = opportunity.buyLimit == null || opportunity.buyLimit <= 0
-                    ? "unknown"
-                    : !buyLimitHistoryReady
-                        ? String.format("prior usage unknown; provisional cap %,d", opportunity.buyLimit)
-                    : remainingLimit == null ? "unavailable"
-                    : String.format("%,d remaining in current window", remainingLimit);
-                card.add(new JLabel("Buy-limit allowance: " + limitText));
-                card.add(new JLabel("Market horizon: " + strategyTimeframe
-                    + " (not a fill-time prediction)"));
-                String trendLabel = activity == null || !activity.hasData()
-                    ? "warming up horizon history"
-                    : activity.getLevel().name().replace('_', ' ').toLowerCase(java.util.Locale.ROOT)
-                        + String.format(" (%.2f%% trend)", activity.getPriceChangePercent());
-                card.add(new JLabel("Risk: " + strategyRisk + " • " + trendLabel));
-                card.add(new JLabel("Market data age: " + opportunity.ageSeconds + "s"
-                    + (opportunity.buyLimit == null ? " • buy limit unknown"
-                        : " • 4h limit " + String.format("%,d", opportunity.buyLimit))));
-                JButton copyBuyPriceButton = new JButton("Copy buy price");
-                copyBuyPriceButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
-                copyBuyPriceButton.setEnabled(quantity > 0L);
-                copyBuyPriceButton.addActionListener(event ->
-                    copyToClipboard(String.valueOf(opportunity.buyPrice), "Buy price copied."));
-                JButton historyButton = new JButton("Price history");
-                historyButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
-                historyButton.addActionListener(event -> historyAction.accept(opportunity.itemId, "7d"));
+                JLabel quantityLabel = new JLabel("Buy x" + String.format("%,d", quantity));
+                quantityLabel.setFont(quantityLabel.getFont().deriveFont(Font.BOLD, 12f));
+                card.add(quantityLabel);
+
+                JLabel profit = new JLabel("Expected profit: "
+                    + (quantity > 0L ? formatSignedGp(totalProfit) : "unavailable"));
+                profit.setFont(profit.getFont().deriveFont(Font.BOLD, 13f));
+                profit.setForeground(quantity > 0L && totalProfit > 0L
+                    ? new java.awt.Color(35, 145, 75)
+                    : quantity > 0L && totalProfit < 0L
+                        ? new java.awt.Color(190, 55, 55)
+                        : javax.swing.UIManager.getColor("Label.foreground"));
+                card.add(profit);
+
                 JButton skipButton = new JButton("Skip → Next");
                 skipButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
                 skipButton.addActionListener(event ->
@@ -940,10 +895,8 @@ public class HeoaFlipsPanel extends PluginPanel
                     quickSetAction.accept(null);
                     applyScannerFilter();
                 });
-                JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 1));
-                actions.add(copyBuyPriceButton);
+                JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
                 actions.add(skipButton);
-                actions.add(historyButton);
                 card.add(actions);
                 if (quantity > 0L)
                 {
