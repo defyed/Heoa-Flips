@@ -27,6 +27,11 @@ public final class ProfitLossTracker
 
     public synchronized void record(GeFillTracker.FillDelta fill)
     {
+        record(fill, null);
+    }
+
+    public synchronized void record(GeFillTracker.FillDelta fill, String itemName)
+{
         if (fill == null || fill.getQuantity() <= 0 || fill.getTotalGp() <= 0)
         {
             return;
@@ -55,7 +60,7 @@ public final class ProfitLossTracker
             long grossProceeds = matched == remaining ? proceedsRemaining
                 : (proceedsRemaining / remaining) * matched;
             long averageSalePrice = grossProceeds / matched;
-            long tax = safeMultiply(MarketMath.calculateTax(averageSalePrice), matched);
+            long tax = safeMultiply(MarketMath.calculateTax(averageSalePrice, itemName), matched);
             long netProceeds = Math.max(0L, grossProceeds - tax);
             long profit = netProceeds - cost;
             realizedEntries.addLast(new RealizedEntry(profit, fill.getObservedAtEpochMillis()));
@@ -115,6 +120,13 @@ public final class ProfitLossTracker
     public synchronized Snapshot snapshot(long nowMillis, long timeframeMillis,
                                           Map<Integer, Long> currentInstantSellPrices)
     {
+        return snapshot(nowMillis, timeframeMillis, currentInstantSellPrices, java.util.Collections.emptyMap());
+    }
+
+    public synchronized Snapshot snapshot(long nowMillis, long timeframeMillis,
+                                          Map<Integer, Long> currentInstantSellPrices,
+                                          Map<Integer, String> itemNames)
+    {
         long cutoff = timeframeMillis <= 0 ? Long.MIN_VALUE : nowMillis - timeframeMillis;
         long unrealized = 0L;
         long trackedCost = 0L;
@@ -130,7 +142,8 @@ public final class ProfitLossTracker
             {
                 hasAnyPrice = true;
                 long gross = safeMultiply(lot.quantity, price);
-                long tax = safeMultiply(MarketMath.calculateTax(price), lot.quantity);
+                String itemName = itemNames == null ? null : itemNames.get(lot.itemId);
+                long tax = safeMultiply(MarketMath.calculateTax(price, itemName), lot.quantity);
                 unrealized = safeAdd(unrealized, Math.max(0L, gross - tax) - lot.totalCostGp);
             }
             else
