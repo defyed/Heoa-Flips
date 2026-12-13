@@ -1,0 +1,50 @@
+package com.heoa.flips;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class ProfitLossTrackerTest
+{
+    @Test
+    public void marksObservedBuyAsUnrealizedAfterTax()
+    {
+        ProfitLossTracker tracker = new ProfitLossTracker();
+        tracker.record(new GeFillTracker.FillDelta(0, 995, GeFillTracker.Side.BUY,
+            10, 10000, 1000, 1000L));
+        ProfitLossTracker.Snapshot snapshot = tracker.snapshot(2000L, 60000L, 0, 1200L);
+        assertEquals(10L, snapshot.getTrackedQuantity());
+        assertEquals(10000L, snapshot.getTrackedCostGp());
+        assertEquals(1990L, snapshot.getUnrealizedNetGp());
+    }
+
+    @Test
+    public void realizesProfitWhenObservedSellMatchesTrackedBuy()
+    {
+        ProfitLossTracker tracker = new ProfitLossTracker();
+        tracker.record(new GeFillTracker.FillDelta(0, 995, GeFillTracker.Side.BUY,
+            10, 10000, 1000, 1000L));
+        tracker.record(new GeFillTracker.FillDelta(1, 995, GeFillTracker.Side.SELL,
+            4, 4800, 1200, 2000L));
+        ProfitLossTracker.Snapshot snapshot = tracker.snapshot(3000L, 60000L, 0, 1200L);
+        assertEquals(796L, snapshot.getRealizedNetGp());
+        assertEquals(6L, snapshot.getTrackedQuantity());
+    }
+
+    @Test
+    public void ignoresUntrackedPreexistingInventoryOnSell()
+    {
+        ProfitLossTracker tracker = new ProfitLossTracker();
+        tracker.record(new GeFillTracker.FillDelta(1, 995, GeFillTracker.Side.SELL,
+            4, 4800, 1200, 2000L));
+        assertEquals(0L, tracker.snapshot(3000L, 60000L, 0, 1200L).getRealizedNetGp());
+    }
+
+    @Test
+    public void timeframeFiltersUnrealizedLots()
+    {
+        ProfitLossTracker tracker = new ProfitLossTracker();
+        tracker.record(new GeFillTracker.FillDelta(0, 995, GeFillTracker.Side.BUY,
+            10, 10000, 1000, 1000L));
+        assertEquals(0L, tracker.snapshot(100000L, 1000L, 0, 1200L).getTrackedQuantity());
+    }
+}
