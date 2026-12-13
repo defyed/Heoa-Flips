@@ -1,0 +1,191 @@
+package com.heoa.flips;
+
+import com.google.inject.Provides;
+import java.awt.image.BufferedImage;
+import java.util.Collections;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import javax.inject.Inject;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+
+@PluginDescriptor(
+    name = "Heoa-Flips",
+    description = "OSRS Grand Exchange market intelligence and flipping research.",
+    tags = {"grand exchange", "prices", "flipping", "market"},
+    configName = "heoa-flips",
+    enabledByDefault = true,
+    isExternal = true,
+    loadWhenOutdated = false,
+    internalName = "heoa-flips"
+)
+public class HeoaFlipsPlugin extends Plugin
+{
+    @Inject
+    private ClientToolbar clientToolbar;
+
+    @Inject
+    private HeoaFlipsConfig config;
+
+    @Inject
+    private MarketDataClient marketDataClient;
+
+    private HeoaFlipsPanel panel;
+    private NavigationButton navigationButton;
+    private ScheduledExecutorService scheduler;
+    private volatile Map<Integer, ItemMetadata> metadata = Collections.emptyMap();
+    private volatile Map<Integer, MarketObservation> observations = Collections.emptyMap();
+    private volatile boolean mappingLoaded;
+    private volatile boolean requestInFlight;
+
+    @Provides
+    HeoaFlipsConfig provideConfig(ConfigManager configManager)
+    {
+        return configManager.getConfig(HeoaFlipsConfig.class);
+    }
+
+    @Override
+    protected void startUp()
+    {
+        panel = new HeoaFlipsPanel();
+        panel.setRefreshAction(this::refreshNow);
+
+        BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        navigationButton = NavigationButton.builder()
+            .tooltip("Heoa-Flips")
+            .icon(icon)
+            .priority(5)
+            .panel(panel)
+            .build();
+
+        clientToolbar.addNavigation(navigationButton);
+        updateMarketDataState();
+    }
+
+    @Override
+    protected void shutDown()
+    {
+        stopScheduler();
+        if (navigationButton != null)
+        {
+            clientToolbar.removeNavigation(navigationButton);
+            navigationButton = null;
+        }
+        panel = null;
+        requestInFlight = false;
+    }
+
+    @Subscribe
+    public void onConfigChanged(ConfigChanged event)
+    {
+        if ("heoa-flips".equals(event.getGroup()) && "enableMarketData".equals(event.getKey()))
+        {
+            updateMarketDataState();
+        }
+    }
+
+    private void updateMarketDataState()
+    {
+        if (config.enableMarketData())
+        {
+            startScheduler();
+        }
+        else
+        {
+            stopScheduler();
+            if (panel != null)
+            {
+                panel.setDisabled();
+            }
+        }
+    }
+
+    private synchronized void startScheduler()
+    {
+        if (scheduler != null && !scheduler.isShutdown())
+        {
+            refreshNow();
+            return;
+        }
+
+        scheduler = Executors.newSingleThreadScheduledExecutor(runnable ->
+        {
+            Thread thread = new Thread(runnable, "heoa-flips-market-refresh");
+            thread.setDaemon(true);
+            return thread;
+        });
+
+        scheduler.scheduleAtFixedRate(this::refreshNow, 0, 60, TimeUnit.SECONDS);
+    }
+
+    private synchronized void stopScheduler()
+    {
+        if (scheduler != null)
+        {
+            scheduler.shutdownNow();
+            scheduler = null;
+        }
+    }
+
+    private void refreshNow()
+    {
+        if (!config.enableMarketData() || requestInFlight)
+        {
+            return;
+        }
+
+        requestInFlight = true;
+        if (panel != null)
+        {
+            panel.setLoading();
+        }
+
+        if (!mappingLoaded)
+        {
+            marketDataClient.fetchMapping(result ->
+            {
+                metadata = result;
+                mappingLoaded = true;
+                requestLatest();
+            }, error ->
+            {
+                requestInFlight = false;
+                if (panel != null)
+                {
+                    panel.setError(error);
+                }
+            });
+        }
+        else
+        {
+            requestLatest();
+        }
+    }
+
+    private void requestLatest()
+    {
+        marketDataClient.fetchLatest(result ->
+        {
+            observations = result;
+            requestInFlight = false;
+            if (panel != null && config.enableMarketData())
+            {
+                panel.showData(metadata, observations);
+            }
+        }, error ->
+        {
+            requestInFlight = false;
+            if (panel != null)
+            {
+                panel.setError(error);
+            }
+        });
+    }
+}
