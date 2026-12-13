@@ -23,6 +23,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.SwingUtilities;
 import net.runelite.client.ui.PluginPanel;
 
@@ -37,6 +40,8 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JLabel status = new JLabel("Market data is disabled. Enable it in Heoa-Flips settings.");
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JPanel scannerRows = new JPanel();
+    private final JTextField itemSearch = new JTextField();
+    private volatile List<Opportunity> latestOpportunities = Collections.emptyList();
     private final JTextArea output = new JTextArea();
     private final JTextArea fillsOutput = new JTextArea();
     private final JButton refreshButton = new JButton("Refresh market data");
@@ -78,7 +83,23 @@ public class HeoaFlipsPanel extends PluginPanel
 
         JPanel scannerPanel = new JPanel(new BorderLayout(4, 4));
         scannerPanel.setBorder(BorderFactory.createTitledBorder("MARKET SCANNER"));
-        scannerPanel.add(scannerStatus, BorderLayout.NORTH);
+        JPanel scannerHeader = new JPanel();
+        scannerHeader.setLayout(new BoxLayout(scannerHeader, BoxLayout.Y_AXIS));
+        scannerHeader.add(scannerStatus);
+        itemSearch.setToolTipText("Search item names or item IDs in current fresh market observations.");
+        itemSearch.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        itemSearch.getDocument().addDocumentListener(new DocumentListener()
+        {
+            @Override
+            public void insertUpdate(DocumentEvent event) { applyScannerFilter(); }
+            @Override
+            public void removeUpdate(DocumentEvent event) { applyScannerFilter(); }
+            @Override
+            public void changedUpdate(DocumentEvent event) { applyScannerFilter(); }
+        });
+        scannerHeader.add(Box.createVerticalStrut(4));
+        scannerHeader.add(itemSearch);
+        scannerPanel.add(scannerHeader, BorderLayout.NORTH);
         scannerPanel.add(scannerRows, BorderLayout.CENTER);
 
         JScrollPane scannerScroll = new JScrollPane(scannerPanel);
@@ -120,6 +141,7 @@ public class HeoaFlipsPanel extends PluginPanel
         {
             status.setText("Market data disabled");
             scannerStatus.setText("Scanner paused");
+            latestOpportunities = Collections.emptyList();
             scannerRows.removeAll();
             scannerRows.add(new JLabel("Enable 'Market data' in Heoa-Flips settings."));
             scannerRows.revalidate();
@@ -224,11 +246,33 @@ public class HeoaFlipsPanel extends PluginPanel
         SwingUtilities.invokeLater(() ->
         {
             status.setText("Feed received. Freshness checks applied.");
-            scannerStatus.setText(opportunities.size() + " items with two fresh price sides • best estimated margin first");
+            latestOpportunities = Collections.unmodifiableList(new ArrayList<>(opportunities));
+            scannerStatus.setText(opportunities.size() + " items with two fresh price sides • ranked by estimated net/item");
             renderOpportunities(opportunities);
             output.setText(renderedFeed);
             output.setCaretPosition(0);
         });
+    }
+
+    private void applyScannerFilter()
+    {
+        String query = itemSearch.getText() == null ? "" : itemSearch.getText().trim().toLowerCase(java.util.Locale.ROOT);
+        if (query.isEmpty())
+        {
+            renderOpportunities(latestOpportunities);
+            return;
+        }
+        List<Opportunity> filtered = new ArrayList<>();
+        for (Opportunity opportunity : latestOpportunities)
+        {
+            if (opportunity.name.toLowerCase(java.util.Locale.ROOT).contains(query)
+                || String.valueOf(opportunity.itemId).equals(query))
+            {
+                filtered.add(opportunity);
+            }
+        }
+        scannerStatus.setText(filtered.size() + " matching opportunities • current fresh observations only");
+        renderOpportunities(filtered);
     }
 
     private void renderOpportunities(List<Opportunity> opportunities)
