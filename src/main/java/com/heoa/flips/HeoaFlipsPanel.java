@@ -883,6 +883,13 @@ public class HeoaFlipsPanel extends PluginPanel
         slotRotationRows.removeAll();
         List<ActiveOfferReview> safeOffers = activeOffers == null
             ? Collections.emptyList() : activeOffers;
+        for (ActiveOfferReview offer : safeOffers)
+        {
+            JPanel offerCard = createOfferStatusCard(offer);
+            offerCard.setAlignmentX(LEFT_ALIGNMENT);
+            slotRotationRows.add(offerCard);
+            slotRotationRows.add(Box.createVerticalStrut(3));
+        }
         if (availableGeSlots > 0)
         {
             slotRotationRows.add(new JLabel(availableGeSlots
@@ -990,6 +997,77 @@ public class HeoaFlipsPanel extends PluginPanel
         }
         slotRotationRows.revalidate();
         slotRotationRows.repaint();
+    }
+
+    private JPanel createOfferStatusCard(ActiveOfferReview offer)
+    {
+        java.awt.Color accent;
+        java.awt.Color tint;
+        String statusText;
+        String detail = offer.getAdvice() == null ? "Review offer details." : offer.getAdvice().getExplanation();
+        if (offer.getState() == ActiveOfferReview.State.COMPLETED)
+        {
+            accent = new java.awt.Color(35, 155, 85);
+            tint = new java.awt.Color(35, 155, 85, 24);
+            statusText = "COMPLETED";
+        }
+        else if (offer.getState() == ActiveOfferReview.State.CANCELLED)
+        {
+            accent = new java.awt.Color(220, 165, 25);
+            tint = new java.awt.Color(245, 195, 45, 35);
+            statusText = "CANCELLED • REVIEW / REPLACE";
+        }
+        else if (offer.getAdvice() != null
+            && (offer.getAdvice().getAction() == OfferAdvisor.Action.BUY_PRICE_ABOVE_RECENT_RANGE
+                || offer.getAdvice().getAction() == OfferAdvisor.Action.SELL_PRICE_BELOW_RECENT_RANGE))
+        {
+            accent = new java.awt.Color(215, 55, 55);
+            tint = new java.awt.Color(220, 45, 45, 28);
+            statusText = "CANCEL / REPRICE REVIEW";
+        }
+        else if (offer.getAgeSeconds() >= 600L
+            || (offer.getAdvice() != null
+                && (offer.getAdvice().getAction() == OfferAdvisor.Action.BUY_PRICE_BELOW_RECENT_RANGE
+                    || offer.getAdvice().getAction() == OfferAdvisor.Action.SELL_PRICE_ABOVE_RECENT_RANGE
+                    || offer.getAdvice().getAction() == OfferAdvisor.Action.WAIT_FOR_FRESH_DATA
+                    || offer.getAdvice().getAction() == OfferAdvisor.Action.REVIEW_BUY_RISK
+                    || offer.getAdvice().getAction() == OfferAdvisor.Action.REVIEW_SELL_PRESSURE)))
+        {
+            accent = new java.awt.Color(220, 165, 25);
+            tint = new java.awt.Color(245, 195, 45, 35);
+            statusText = "SLOW / FAILED-FILL • REVIEW REPLACE";
+        }
+        else
+        {
+            accent = javax.swing.UIManager.getColor("Component.border");
+            if (accent == null) accent = java.awt.Color.GRAY;
+            tint = javax.swing.UIManager.getColor("Panel.background");
+            statusText = "ACTIVE • MONITORING";
+        }
+
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(tint);
+        card.setOpaque(true);
+        card.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(accent, 2, true),
+                BorderFactory.createLineBorder(new java.awt.Color(accent.getRed(), accent.getGreen(),
+                    accent.getBlue(), 90), 3, true)),
+            BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+        JLabel title = itemNameLabel(offer.getItemId(),
+            "GE " + (offer.getSlot() + 1) + " • " + offer.getSide() + " • " + offer.getItemName());
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 11f));
+        JLabel state = new JLabel(statusText);
+        state.setFont(state.getFont().deriveFont(Font.BOLD, 10f));
+        state.setForeground(accent);
+        card.add(title);
+        card.add(state);
+        card.add(new JLabel("Offer " + formatPrice(offer.getOfferPrice())
+            + " • filled " + offer.getFilledQuantity() + "/" + offer.getTotalQuantity()
+            + " • age " + formatAge(offer.getAgeSeconds())));
+        card.add(new JLabel(detail));
+        return card;
     }
 
     private boolean isRotationCandidate(Opportunity candidate)
