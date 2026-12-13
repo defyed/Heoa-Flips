@@ -51,7 +51,8 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JLabel capitalStatus = new JLabel("Available GP: waiting for RuneLite account data...");
     private final JLabel periodProfitLabel = new JLabel("— GP");
-    private final JLabel hourlyTargetLabel = new JLabel("1H realized: waiting for observed fills • target 1,000,000 GP/hr");
+    private final JLabel hourlyTargetLabel = new JLabel("1H realized: waiting for observed sell fills • target 1,000,000 GP/hr");
+    private final JLabel threeHourTargetLabel = new JLabel("3H average: waiting for observed sell fills");
     private final JLabel unrealizedLabel = new JLabel("Unrealized: awaiting tracked purchases");
     private String strategyTimeframe = "2h";
     private String strategyRisk = "Medium";
@@ -117,6 +118,8 @@ public class HeoaFlipsPanel extends PluginPanel
         profitBlock.add(periodProfitLabel);
         hourlyTargetLabel.setFont(hourlyTargetLabel.getFont().deriveFont(Font.BOLD, 11f));
         profitBlock.add(hourlyTargetLabel);
+        threeHourTargetLabel.setFont(threeHourTargetLabel.getFont().deriveFont(Font.PLAIN, 10f));
+        profitBlock.add(threeHourTargetLabel);
         profitBlock.add(unrealizedLabel);
 
         JPanel header = new JPanel();
@@ -332,14 +335,22 @@ public class HeoaFlipsPanel extends PluginPanel
     }
 
 
-    public void showHourlyPerformance(long realizedLastHourGp, boolean hasObservedFills)
+    public void showHourlyPerformance(long realizedLastHourGp, int oneHourSellFills,
+                                      long realizedLastThreeHoursGp, int threeHourSellFills)
     {
         SwingUtilities.invokeLater(() ->
         {
-            String value = hasObservedFills ? formatSignedGp(realizedLastHourGp) : "No observed fills yet";
-            hourlyTargetLabel.setText("1H realized: " + value + " • target 1,000,000 GP/hr");
-            hourlyTargetLabel.setForeground(hasObservedFills && realizedLastHourGp >= 1_000_000L
+            String oneHour = oneHourSellFills > 0 ? formatSignedGp(realizedLastHourGp)
+                : "No completed sell fills";
+            long progress = Math.round((double) realizedLastHourGp / 1_000_000.0d * 100.0d);
+            hourlyTargetLabel.setText("1H realized: " + oneHour + " • target 1,000,000 GP/hr"
+                + (oneHourSellFills > 0 ? " (" + progress + "%)" : ""));
+            hourlyTargetLabel.setForeground(oneHourSellFills > 0 && realizedLastHourGp >= 1_000_000L
                 ? new java.awt.Color(35, 145, 75) : javax.swing.UIManager.getColor("Label.foreground"));
+            String threeHour = threeHourSellFills > 0
+                ? formatSignedGp(realizedLastThreeHoursGp / 3L) + "/hr average"
+                : "No completed sell fills in 3h";
+            threeHourTargetLabel.setText("3H average: " + threeHour);
         });
     }
 
@@ -475,13 +486,22 @@ public class HeoaFlipsPanel extends PluginPanel
                          Map<Integer, MarketObservation> observations,
                          Map<Integer, MarketActivityAnalyzer.Signal> activitySignals)
     {
-        showData(metadata, observations, activitySignals, Collections.emptyMap());
+        showData(metadata, observations, activitySignals, Collections.emptyMap(), Collections.emptyMap());
     }
 
     public void showData(Map<Integer, ItemMetadata> metadata,
                          Map<Integer, MarketObservation> observations,
                          Map<Integer, MarketActivityAnalyzer.Signal> activitySignals,
                          Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> trendSignals)
+    {
+        showData(metadata, observations, activitySignals, trendSignals, Collections.emptyMap());
+    }
+
+    public void showData(Map<Integer, ItemMetadata> metadata,
+                         Map<Integer, MarketObservation> observations,
+                         Map<Integer, MarketActivityAnalyzer.Signal> activitySignals,
+                         Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> trendSignals,
+                         Map<Integer, MarketVolumeObservation> hourlyVolumes)
     {
         Map<Integer, ItemMetadata> safeMetadata = metadata == null ? Collections.emptyMap() : metadata;
         Map<Integer, MarketObservation> safeObservations =
@@ -490,6 +510,8 @@ public class HeoaFlipsPanel extends PluginPanel
             activitySignals == null ? Collections.emptyMap() : activitySignals;
         Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> safeTrendSignals =
             trendSignals == null ? Collections.emptyMap() : trendSignals;
+        Map<Integer, MarketVolumeObservation> safeHourlyVolumes =
+            hourlyVolumes == null ? Collections.emptyMap() : hourlyVolumes;
 
         long now = Instant.now().getEpochSecond();
         int freshSides = 0;
@@ -525,7 +547,8 @@ public class HeoaFlipsPanel extends PluginPanel
                 sellPrice,
                 netPerItem,
                 item == null ? null : item.getBuyLimit(),
-                Math.max(observation.getBuyAgeSeconds(now), observation.getSellAgeSeconds(now))
+                Math.max(observation.getBuyAgeSeconds(now), observation.getSellAgeSeconds(now)),
+                safeHourlyVolumes.get(observation.getItemId())
             ));
         }
         opportunities.sort(Comparator.comparingLong(Opportunity::getNetPerItem).reversed());
@@ -707,12 +730,37 @@ public class HeoaFlipsPanel extends PluginPanel
                 ranked.add(opportunity);
             }
         }
+        Map<Integer, HourlyOpportunityEstimator.Estimate> hourlyEstimates = new java.util.HashMap<>();
+        long nowEpochSeconds = Instant.now().getEpochSecond();
+        CapitalPlanner.Risk sizingRisk = "Low".equals(strategyRisk) ? CapitalPlanner.Risk.LOW
+            : "High".equals(strategyRisk) ? CapitalPlanner.Risk.AGGRESSIVE : CapitalPlanner.Risk.BALANCED;
+        for (Opportunity opportunity : ranked)
+        {
+            Integer remaining = latestRemainingLimits.get(opportunity.itemId);
+            Integer sizingLimit = buyLimitHistoryReady ? remaining : opportunity.buyLimit;
+            CapitalPlanner.Plan plan = sizingLimit != null && sizingLimit > 0
+                ? CapitalPlanner.plan(availableCapitalGp, availableGeSlots, sizingRisk,
+                    opportunity.buyPrice, sizingLimit) : null;
+            long plannedQuantity = plan == null ? 0L : plan.getQuantity();
+            long perHourLimit = sizingLimit == null ? 0L : Math.max(1L, (sizingLimit.longValue() + 3L) / 4L);
+            hourlyEstimates.put(opportunity.itemId, HourlyOpportunityEstimator.estimate(
+                opportunity.netPerItem, plannedQuantity, opportunity.hourlyVolume,
+                nowEpochSeconds, strategyRisk, perHourLimit));
+        }
         ranked.sort((left, right) ->
         {
-            double leftScore = StrategyAdvisor.scoreTrend(left.netPerItem,
-                trendSignal(left.itemId), strategyTimeframe);
-            double rightScore = StrategyAdvisor.scoreTrend(right.netPerItem,
-                trendSignal(right.itemId), strategyTimeframe);
+            HourlyOpportunityEstimator.Estimate le = hourlyEstimates.get(left.itemId);
+            HourlyOpportunityEstimator.Estimate re = hourlyEstimates.get(right.itemId);
+            boolean la = le != null && le.isAvailable();
+            boolean ra = re != null && re.isAvailable();
+            if (la != ra) return la ? -1 : 1;
+            if (la)
+            {
+                int byHourlyGp = Long.compare(re.getEstimatedNetGp(), le.getEstimatedNetGp());
+                if (byHourlyGp != 0) return byHourlyGp;
+            }
+            double leftScore = StrategyAdvisor.scoreTrend(left.netPerItem, trendSignal(left.itemId), strategyTimeframe);
+            double rightScore = StrategyAdvisor.scoreTrend(right.netPerItem, trendSignal(right.itemId), strategyTimeframe);
             return Double.compare(rightScore, leftScore);
         });
 
@@ -765,6 +813,12 @@ public class HeoaFlipsPanel extends PluginPanel
                 card.add(new JLabel("Estimated buy cost: "
                     + (sizing == null || quantity <= 0L ? "unavailable" : formatPrice(sizing.getCapitalGp()))));
                 card.add(new JLabel("Recent sell reference: " + formatPrice(opportunity.sellPrice)));
+                HourlyOpportunityEstimator.Estimate hourlyEstimate = hourlyEstimates.get(opportunity.itemId);
+                card.add(new JLabel(hourlyEstimate == null || !hourlyEstimate.isAvailable()
+                    ? "Hourly GP potential: unavailable (" + (hourlyEstimate == null ? "no volume data" : hourlyEstimate.getReason()) + ")"
+                    : "Liquidity-based potential: " + formatSignedGp(hourlyEstimate.getEstimatedNetGp())
+                        + "/hr • ~" + String.format("%,d", hourlyEstimate.getEstimatedQuantity())
+                        + " items/hr (" + hourlyEstimate.getParticipationPercent() + "% volume share)"));
                 String limitText = opportunity.buyLimit == null || opportunity.buyLimit <= 0
                     ? "unknown"
                     : !buyLimitHistoryReady
@@ -1018,9 +1072,11 @@ public class HeoaFlipsPanel extends PluginPanel
         private final long netPerItem;
         private final Integer buyLimit;
         private final long ageSeconds;
+        private final MarketVolumeObservation hourlyVolume;
 
         private Opportunity(int itemId, String name, long buyPrice, long sellPrice,
-                            long netPerItem, Integer buyLimit, long ageSeconds)
+                            long netPerItem, Integer buyLimit, long ageSeconds,
+                            MarketVolumeObservation hourlyVolume)
         {
             this.itemId = itemId;
             this.name = name;
@@ -1029,6 +1085,7 @@ public class HeoaFlipsPanel extends PluginPanel
             this.netPerItem = netPerItem;
             this.buyLimit = buyLimit;
             this.ageSeconds = ageSeconds;
+            this.hourlyVolume = hourlyVolume;
         }
 
         private long getNetPerItem()
