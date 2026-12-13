@@ -38,6 +38,89 @@ final class GeRecommendationOverlay extends Overlay
         setPriority(PRIORITY_HIGH);
     }
 
+    private Dimension renderSearchOrBuySlotGuide(Graphics2D graphics, QuickSetTrade trade)
+    {
+        Graphics2D g = (Graphics2D) graphics.create();
+        try
+        {
+            Widget searchRoot = client.getWidget(InterfaceID.Chatbox.MES_LAYER);
+            Widget searchResults = client.getWidget(InterfaceID.Chatbox.MES_LAYER_SCROLLCONTENTS);
+            if (searchRoot != null && !searchRoot.isHidden())
+            {
+                Widget resultName = null;
+                if (searchResults != null && !searchResults.isHidden())
+                {
+                    Widget[] children = searchResults.getDynamicChildren();
+                    if (children != null && children.length >= 2)
+                    {
+                        resultName = children[1];
+                    }
+                }
+                Rectangle bounds = resultName == null ? searchRoot.getBounds() : resultName.getBounds();
+                if (bounds != null && !bounds.isEmpty())
+                {
+                    drawStepHighlight(g, bounds, "STEP 2 • CLICK " + trade.getItemName());
+                }
+                return null;
+            }
+
+            net.runelite.api.GrandExchangeOffer[] offers = client.getGrandExchangeOffers();
+            for (int slot = 0; slot < 8; slot++)
+            {
+                boolean empty = offers == null || slot >= offers.length || offers[slot] == null
+                    || offers[slot].getState() == net.runelite.api.GrandExchangeOfferState.EMPTY;
+                if (!empty)
+                {
+                    continue;
+                }
+                Widget slotWidget = client.getWidget(InterfaceID.GeOffers.INDEX_0 + slot);
+                if (slotWidget != null && !slotWidget.isHidden())
+                {
+                    Rectangle bounds = slotWidget.getBounds();
+                    if (bounds != null && !bounds.isEmpty())
+                    {
+                        drawStepHighlight(g, bounds, "STEP 1 • CLICK THIS EMPTY BUY SLOT");
+                    }
+                }
+                return null;
+            }
+
+            Rectangle rootBounds = client.getWidget(InterfaceID.GeOffers.UNIVERSE).getBounds();
+            if (rootBounds != null && !rootBounds.isEmpty())
+            {
+                drawStepHighlight(g, rootBounds, "ALL 8 GE SLOTS OCCUPIED • REVIEW A SLOT MANUALLY");
+            }
+        }
+        finally
+        {
+            g.dispose();
+        }
+        return null;
+    }
+
+    private void drawStepHighlight(Graphics2D g, Rectangle bounds, String label)
+    {
+        g.setStroke(new BasicStroke(4f));
+        g.setColor(new Color(YELLOW.getRed(), YELLOW.getGreen(), YELLOW.getBlue(), 65));
+        g.fillRoundRect(bounds.x - 5, bounds.y - 4, bounds.width + 10, bounds.height + 8, 10, 10);
+        g.setColor(YELLOW);
+        g.drawRoundRect(bounds.x - 5, bounds.y - 4, bounds.width + 10, bounds.height + 8, 10, 10);
+        drawStepBanner(g, bounds, label);
+    }
+
+    private void drawStepBanner(Graphics2D g, Rectangle bounds, String label)
+    {
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
+        int width = g.getFontMetrics().stringWidth(label) + 14;
+        int x = Math.max(4, Math.min(bounds.x, client.getCanvasWidth() - width - 4));
+        int y = Math.max(4, bounds.y - 22);
+        g.setColor(PANEL);
+        g.fillRoundRect(x, y, width, 18, 6, 6);
+        g.setColor(YELLOW);
+        g.drawRoundRect(x, y, width, 18, 6, 6);
+        g.drawString(label, x + 7, y + 13);
+    }
+
     @Override
     public Dimension render(Graphics2D graphics)
     {
@@ -58,9 +141,13 @@ final class GeRecommendationOverlay extends Overlay
         Widget itemDescription = client.getWidget(InterfaceID.GeOffers.SETUP_DESC);
         Widget itemIcon = client.getWidget(InterfaceID.GeOffers.SETUP_GRAPHIC4);
         Widget marketPrice = client.getWidget(InterfaceID.GeOffers.SETUP_MARKETPRICE);
-        if (root == null || root.isHidden() || itemDescription == null || itemDescription.isHidden())
+        if (root == null || root.isHidden())
         {
             return null;
+        }
+        if (itemDescription == null || itemDescription.isHidden())
+        {
+            return renderSearchOrBuySlotGuide(graphics, trade);
         }
 
         int openItemId = client.getVarpValue(VarPlayer.CURRENT_GE_ITEM);
@@ -114,9 +201,14 @@ final class GeRecommendationOverlay extends Overlay
                 Rectangle priceBounds = marketPrice.getBounds();
                 if (priceBounds != null && !priceBounds.isEmpty())
                 {
-                    g.setStroke(new BasicStroke(2f));
+                    g.setStroke(new BasicStroke(3f));
+                    g.setColor(new Color(YELLOW.getRed(), YELLOW.getGreen(), YELLOW.getBlue(), 65));
+                    g.fillRoundRect(priceBounds.x - 4, priceBounds.y - 3,
+                        priceBounds.width + 8, priceBounds.height + 6, 8, 8);
+                    g.setColor(YELLOW);
                     g.drawRoundRect(priceBounds.x - 4, priceBounds.y - 3,
                         priceBounds.width + 8, priceBounds.height + 6, 8, 8);
+                    drawStepBanner(g, priceBounds, "STEP 3 • CLICK PRICE (...) TO EDIT");
                 }
             }
 
@@ -134,7 +226,7 @@ final class GeRecommendationOverlay extends Overlay
                     g.setStroke(new BasicStroke(3f));
                     g.drawRoundRect(inputBounds.x - 5, inputBounds.y - 4,
                         inputBounds.width + 10, inputBounds.height + 8, 9, 9);
-                    String prompt = "GE INPUT • ENTER PRICE / QUANTITY MANUALLY";
+                    String prompt = "STEP 4 • PRESS E TO PASTE AI BUY PRICE";
                     g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
                     int promptWidth = g.getFontMetrics().stringWidth(prompt) + 12;
                     int px = Math.max(4, Math.min(inputBounds.x,
