@@ -27,6 +27,14 @@ public class MarketObservationTest
     }
 
     @Test
+    public void zeroOrNegativePricesAreNeverFresh()
+    {
+        MarketObservation observation = new MarketObservation(1, 0L, NOW - 1L, -5L, NOW - 1L);
+        assertFalse(observation.isBuyFresh(NOW));
+        assertFalse(observation.isSellFresh(NOW));
+    }
+
+    @Test
     public void exactlyThreeMinutesIsFreshButOlderIsStale()
     {
         MarketObservation observation = new MarketObservation(1, 100L, NOW - 180L, 95L, NOW - 181L);
