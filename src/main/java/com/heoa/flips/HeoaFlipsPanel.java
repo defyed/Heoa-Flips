@@ -155,7 +155,7 @@ public class HeoaFlipsPanel extends PluginPanel
         JPanel strategyPane = new JPanel();
         strategyPane.setLayout(new BoxLayout(strategyPane, BoxLayout.Y_AXIS));
         strategyPane.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createTitledBorder("AI SEARCH SETTINGS"),
+            BorderFactory.createTitledBorder("TRADE STRATEGY SETTINGS"),
             BorderFactory.createEmptyBorder(3, 4, 4, 4)));
         timeframeButtons = new JPanel(new GridLayout(1, 5, 3, 0));
         String[] timeframes = {"5m", "30m", "2h", "8h", "24h"};
