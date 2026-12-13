@@ -994,7 +994,9 @@ public class HeoaFlipsPanel extends PluginPanel
     private boolean isRotationCandidate(Opportunity candidate)
     {
         if (candidate == null || candidate.netPerItem <= 0L
-            || candidate.ageSeconds > 180L) return false;
+            || candidate.ageSeconds > 180L
+            || !StrategyAdvisor.isAllowedTrend(candidate.netPerItem,
+                trendSignal(candidate.itemId), strategyTimeframe, strategyRisk)) return false;
         for (ActiveOfferReview offer : latestActiveOffers)
         {
             if (offer.getItemId() == candidate.itemId) return false;
