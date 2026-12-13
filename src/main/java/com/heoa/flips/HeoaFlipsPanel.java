@@ -787,9 +787,6 @@ public class HeoaFlipsPanel extends PluginPanel
                 name.setFont(name.getFont().deriveFont(Font.BOLD, 13f));
                 JLabel buy = new JLabel("BUY at: " + formatPrice(opportunity.buyPrice));
                 buy.setFont(buy.getFont().deriveFont(Font.BOLD, 12f));
-                CapitalPlanner.Risk sizingRisk = "Low".equals(strategyRisk) ? CapitalPlanner.Risk.LOW
-                    : "High".equals(strategyRisk) ? CapitalPlanner.Risk.AGGRESSIVE
-                        : CapitalPlanner.Risk.BALANCED;
                 Integer remainingLimit = latestRemainingLimits.get(opportunity.itemId);
                 Integer sizingLimit = buyLimitHistoryReady ? remainingLimit : opportunity.buyLimit;
                 CapitalPlanner.Plan sizing = sizingLimit != null && sizingLimit > 0
