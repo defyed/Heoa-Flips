@@ -4,15 +4,15 @@ public final class CapitalPlanner
 {
     public enum Risk
     {
-        LOW(0.05d),
-        BALANCED(0.08d),
-        AGGRESSIVE(0.10d);
+        LOW(5L),
+        BALANCED(8L),
+        AGGRESSIVE(10L);
 
-        private final double bankrollFractionPerSlot;
+        private final long bankrollPercentPerSlot;
 
-        Risk(double bankrollFractionPerSlot)
+        Risk(long bankrollPercentPerSlot)
         {
-            this.bankrollFractionPerSlot = bankrollFractionPerSlot;
+            this.bankrollPercentPerSlot = bankrollPercentPerSlot;
         }
     }
 
@@ -50,7 +50,8 @@ public final class CapitalPlanner
 
         long usableGp = bankrollGp - bankrollGp / 5L;
         long reserveGp = bankrollGp - usableGp;
-        long perSlotCap = (long) Math.floor(bankrollGp * risk.bankrollFractionPerSlot);
+        long perSlotCap = (bankrollGp / 100L) * risk.bankrollPercentPerSlot
+            + ((bankrollGp % 100L) * risk.bankrollPercentPerSlot) / 100L;
         long equalSlotShare = usableGp / geSlots;
         long slotBudget = Math.min(perSlotCap, equalSlotShare);
         long quantity = slotBudget / buyPrice;
