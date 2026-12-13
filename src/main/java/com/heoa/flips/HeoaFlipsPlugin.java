@@ -111,6 +111,8 @@ public class HeoaFlipsPlugin extends Plugin
     private boolean trendHistoryFetchInFlight;
     private String loadedLedgerAccount;
     private volatile QuickSetTrade activeQuickSetTrade;
+    private final Map<Integer, String> activeOfferIdentities = new java.util.HashMap<>();
+    private final Map<Integer, Long> activeOfferFirstSeenMillis = new java.util.HashMap<>();
 
     private final KeyListener quickSetKeyListener = new KeyListener()
     {
@@ -453,9 +455,11 @@ public class HeoaFlipsPlugin extends Plugin
 
         GrandExchangeOffer[] offers = client.getGrandExchangeOffers();
         List<ActiveOfferReview> reviews = new ArrayList<>();
+        Set<Integer> activeSlots = new HashSet<>();
+        long nowMillis = System.currentTimeMillis();
         if (offers != null)
         {
-            long now = System.currentTimeMillis() / 1000L;
+            long now = nowMillis / 1000L;
             for (int slot = 0; slot < offers.length; slot++)
             {
                 GrandExchangeOffer offer = offers[slot];
@@ -479,6 +483,15 @@ public class HeoaFlipsPlugin extends Plugin
                 }
 
                 int itemId = offer.getItemId();
+                activeSlots.add(slot);
+                String identity = itemId + ":" + side.name() + ":" + offer.getPrice();
+                String previousIdentity = activeOfferIdentities.put(slot, identity);
+                if (!identity.equals(previousIdentity))
+                {
+                    activeOfferFirstSeenMillis.put(slot, nowMillis);
+                }
+                long firstSeen = activeOfferFirstSeenMillis.getOrDefault(slot, nowMillis);
+                long ageSeconds = Math.max(0L, (nowMillis - firstSeen) / 1000L);
                 ItemMetadata item = metadata.get(itemId);
                 OfferAdvisor.Advice advice = OfferAdvisor.evaluate(
                     itemId, side, offer.getPrice(), observations.get(itemId),
@@ -486,9 +499,11 @@ public class HeoaFlipsPlugin extends Plugin
                 reviews.add(new ActiveOfferReview(slot, itemId,
                     item == null ? "Item " + itemId : item.getName(),
                     side, offer.getPrice(), offer.getTotalQuantity(),
-                    offer.getQuantitySold(), advice));
+                    offer.getQuantitySold(), ageSeconds, advice));
             }
         }
+        activeOfferIdentities.keySet().removeIf(slot -> !activeSlots.contains(slot));
+        activeOfferFirstSeenMillis.keySet().removeIf(slot -> !activeSlots.contains(slot));
         currentPanel.showActiveOffers(reviews);
     }
 
