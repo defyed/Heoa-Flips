@@ -397,7 +397,8 @@ public class HeoaFlipsPlugin extends Plugin
             event.getSlot(), snapshot, System.currentTimeMillis());
         if (fill != null)
         {
-            profitLossTracker.record(fill);
+            ItemMetadata filledItem = metadata.get(fill.getItemId());
+            profitLossTracker.record(fill, filledItem == null ? null : filledItem.getName());
             if (fill.getSide() == GeFillTracker.Side.BUY)
             {
                 buyLimitTracker.record(fill.getItemId(), fill.getQuantity(), fill.getObservedAtEpochMillis());
@@ -715,8 +716,13 @@ public class HeoaFlipsPlugin extends Plugin
                 sellPrices.put(entry.getKey(), observation.getInstantSellPrice());
             }
         }
-        ProfitLossTracker.Snapshot snapshot = profitLossTracker.snapshot(nowMillis, timeframeMillis, sellPrices);
+        Map<Integer, String> itemNames = new java.util.HashMap<>();
+        for (Map.Entry<Integer, ItemMetadata> entry : metadata.entrySet())
+            if (entry.getValue() != null) itemNames.put(entry.getKey(), entry.getValue().getName());
+        ProfitLossTracker.Snapshot snapshot = profitLossTracker.snapshot(nowMillis, timeframeMillis, sellPrices, itemNames);
         currentPanel.showProfitLoss(snapshot, !sellPrices.isEmpty());
+        ProfitLossTracker.Snapshot hourly = profitLossTracker.snapshot(nowMillis, TimeUnit.HOURS.toMillis(1), sellPrices, itemNames);
+        currentPanel.showHourlyPerformance(hourly.getRealizedNetGp(), hourly.getLastUpdatedAtMillis() > 0L);
         List<PositionRiskAdvisor.Alert> riskAlerts = PositionRiskAdvisor.evaluate(
             profitLossTracker.getOpenPositions(), sellPrices);
         riskAlerts.removeIf(alert -> ignoredRiskItems.contains(alert.getItemId()));
@@ -746,7 +752,7 @@ public class HeoaFlipsPlugin extends Plugin
             long age = observation == null ? Long.MAX_VALUE : observation.getSellAgeSeconds(now);
             if (fresh)
             {
-                long netPerItem = Math.max(0L, sellReference - MarketMath.calculateTax(sellReference));
+                long netPerItem = Math.max(0L, sellReference - MarketMath.calculateTax(sellReference, item == null ? null : item.getName()));
                 estimatedNet = quantity > 0 && netPerItem > Long.MAX_VALUE / quantity
                     ? Long.MAX_VALUE : netPerItem * quantity;
             }
@@ -814,8 +820,9 @@ public class HeoaFlipsPlugin extends Plugin
             {
                 continue;
             }
+            ItemMetadata item = metadata.get(observation.getItemId());
             long net = MarketMath.calculateNetProfit(observation.getInstantSellPrice(),
-                observation.getInstantBuyPrice());
+                observation.getInstantBuyPrice(), item == null ? null : item.getName());
             if (net > 0L && !trendHistoryRequested.contains(observation.getItemId()))
             {
                 candidates.add(new OpportunitySeed(observation.getItemId(), net));
