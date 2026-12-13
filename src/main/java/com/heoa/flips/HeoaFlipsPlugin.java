@@ -100,6 +100,7 @@ public class HeoaFlipsPlugin extends Plugin
     private ScheduledExecutorService scheduler;
     private volatile Map<Integer, ItemMetadata> metadata = Collections.emptyMap();
     private volatile Map<Integer, MarketObservation> observations = Collections.emptyMap();
+    private volatile Map<Integer, MarketVolumeObservation> hourlyVolumes = Collections.emptyMap();
     private volatile Map<Integer, MarketActivityAnalyzer.Signal> activitySignals = Collections.emptyMap();
     private volatile Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> trendSignals = Collections.emptyMap();
     private volatile boolean mappingLoaded;
@@ -147,6 +148,7 @@ public class HeoaFlipsPlugin extends Plugin
         buyLimitTracker.clear();
         activityAnalyzer.clear();
         trendAnalyzer.clear();
+        hourlyVolumes = Collections.emptyMap();
         trendSignals = Collections.emptyMap();
         ownedItemTracker.clear();
         ownedContainersSeeded = false;
@@ -722,7 +724,9 @@ public class HeoaFlipsPlugin extends Plugin
         ProfitLossTracker.Snapshot snapshot = profitLossTracker.snapshot(nowMillis, timeframeMillis, sellPrices, itemNames);
         currentPanel.showProfitLoss(snapshot, !sellPrices.isEmpty());
         ProfitLossTracker.Snapshot hourly = profitLossTracker.snapshot(nowMillis, TimeUnit.HOURS.toMillis(1), sellPrices, itemNames);
-        currentPanel.showHourlyPerformance(hourly.getRealizedNetGp(), hourly.getLastUpdatedAtMillis() > 0L);
+        ProfitLossTracker.Snapshot threeHours = profitLossTracker.snapshot(nowMillis, TimeUnit.HOURS.toMillis(3), sellPrices, itemNames);
+        currentPanel.showHourlyPerformance(hourly.getRealizedNetGp(), hourly.getRealizedFillCount(),
+            threeHours.getRealizedNetGp(), threeHours.getRealizedFillCount());
         List<PositionRiskAdvisor.Alert> riskAlerts = PositionRiskAdvisor.evaluate(
             profitLossTracker.getOpenPositions(), sellPrices);
         riskAlerts.removeIf(alert -> ignoredRiskItems.contains(alert.getItemId()));
@@ -884,7 +888,7 @@ public class HeoaFlipsPlugin extends Plugin
         HeoaFlipsPanel currentPanel = panel;
         if (currentPanel != null && config.enableMarketData())
         {
-            currentPanel.showData(metadata, observations, activitySignals, trendSignals);
+            currentPanel.showData(metadata, observations, activitySignals, trendSignals, hourlyVolumes);
         }
         startNextTrendHistorySeed();
     }
@@ -916,7 +920,7 @@ public class HeoaFlipsPlugin extends Plugin
         requestInFlight = false;
         if (panel != null && config.enableMarketData())
         {
-            panel.showData(metadata, observations, activitySignals, trendSignals);
+            panel.showData(metadata, observations, activitySignals, trendSignals, hourlyVolumes);
             refreshOwnedItemReviews();
             refreshProfitLoss();
             if (partial)
@@ -948,6 +952,7 @@ public class HeoaFlipsPlugin extends Plugin
             activitySignals = Collections.emptyMap();
             trendSignals = Collections.emptyMap();
             observations = Collections.emptyMap();
+            hourlyVolumes = Collections.emptyMap();
             activityAnalyzer.clear();
             trendAnalyzer.clear();
             if (panel != null)
@@ -1058,6 +1063,7 @@ public class HeoaFlipsPlugin extends Plugin
 
                 marketDataClient.fetchOneHourVolume(hourResult ->
                 {
+                    hourlyVolumes = hourResult;
                     if (config.enableMarketData())
                     {
                         for (MarketVolumeObservation volume : hourResult.values())
