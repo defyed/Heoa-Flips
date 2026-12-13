@@ -28,5 +28,10 @@ public class MarketMathTest
     public void netProfitIncludesTax()
     {
         assertEquals(7_800L, MarketMath.calculateNetProfit(100_000L, 110_000L));
+        assertEquals(0L, MarketMath.calculateTax(10_000L, "Old school bond"));
+        assertEquals(0L, MarketMath.calculateTax(10_000L, "Lobster"));
+        assertEquals(0L, MarketMath.calculateTax(10_000L, "Energy potion(4)"));
+        assertEquals(0L, MarketMath.calculateTax(10_000L, "Games necklace(8)"));
+        assertEquals(200L, MarketMath.calculateTax(10_000L, "Abyssal whip"));
     }
 }
