@@ -1,10 +1,10 @@
-# Heoa-Flips
+# Steezy Flips
 
 **OSRS Grand Exchange market intelligence for RuneLite.**
 
-Heoa-Flips is a local-first market research and flipping assistant. Its first goal is to help players make better-informed Grand Exchange decisions using timestamp-aware market observations, historical patterns, risk controls, and transparent calculations.
+Steezy Flips is a local-first market research and flipping assistant. Its first goal is to help players make better-informed Grand Exchange decisions using timestamp-aware market observations, historical patterns, risk controls, and transparent calculations.
 
-Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated with or endorsed by Jagex or RuneLite.
+Steezy Flips is an unofficial Old School RuneScape companion. It is not affiliated with or endorsed by Jagex or RuneLite.
 
 ## Current development status
 
@@ -83,7 +83,7 @@ The RuneLite integration is a read-only research companion. It must not automate
 
 ## Development and verification
 
-Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds run the tests and package a local RuneLite development bundle as a downloadable GitHub Actions artifact. On Windows, extract the artifact and run `Run-Heoa-Flips-Test.bat`; a 64-bit Java JDK 11 or newer must be installed. This opens a separate official RuneLite development client and does not alter the Jagex Launcher installation. The first in-game session is still required to verify plugin loading, market requests, and UI behavior. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
+Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds run the tests and package a local RuneLite development bundle as a downloadable GitHub Actions artifact. On Windows, extract the artifact and run `Run-Steezy Flips-Test.bat`; a 64-bit Java JDK 11 or newer must be installed. This opens a separate official RuneLite development client and does not alter the Jagex Launcher installation. The first in-game session is still required to verify plugin loading, market requests, and UI behavior. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
 
 No profit claims are made. Recommendations must be evaluated in paper-trading mode against actual outcomes before being treated as actionable.
 
