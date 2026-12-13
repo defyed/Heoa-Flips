@@ -17,4 +17,24 @@ public interface HeoaFlipsConfig extends Config
     {
         return false;
     }
+
+    @ConfigItem(
+        keyName = "strategyTimeframe",
+        name = "Default AI timeframe",
+        description = "Saved selection for the Heoa-Flips recommendation timeframe."
+    )
+    default String strategyTimeframe()
+    {
+        return "2h";
+    }
+
+    @ConfigItem(
+        keyName = "strategyRisk",
+        name = "Default AI risk",
+        description = "Saved Low, Medium, or High recommendation risk setting."
+    )
+    default String strategyRisk()
+    {
+        return "Medium";
+    }
 }
