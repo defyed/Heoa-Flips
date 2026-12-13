@@ -56,6 +56,8 @@ public class HeoaFlipsPanel extends PluginPanel
     private long availableCapitalGp;
     private int availableGeSlots;
     private boolean bankCapitalObserved;
+    private boolean buyLimitHistoryReady;
+    private volatile Map<Integer, Integer> latestRemainingLimits = Collections.emptyMap();
     private Runnable profitTimeframeAction = () -> { };
     private java.util.function.BiConsumer<String, String> strategySettingsAction = (timeframe, risk) -> { };
     private JPanel timeframeButtons;
@@ -246,14 +248,25 @@ public class HeoaFlipsPanel extends PluginPanel
 
     public void setCapitalSnapshot(long availableGp, int freeSlots, boolean bankSnapshotObserved)
     {
+        setCapitalSnapshot(availableGp, freeSlots, bankSnapshotObserved,
+            Collections.emptyMap(), false);
+    }
+
+    public void setCapitalSnapshot(long availableGp, int freeSlots, boolean bankSnapshotObserved,
+                                   Map<Integer, Integer> remainingLimits, boolean limitHistoryReady)
+    {
         availableCapitalGp = Math.max(0L, availableGp);
         availableGeSlots = Math.max(0, Math.min(8, freeSlots));
         bankCapitalObserved = bankSnapshotObserved;
+        latestRemainingLimits = remainingLimits == null
+            ? Collections.emptyMap() : Collections.unmodifiableMap(new java.util.HashMap<>(remainingLimits));
+        buyLimitHistoryReady = limitHistoryReady;
         SwingUtilities.invokeLater(() ->
         {
             capitalStatus.setText("Available GP: " + formatPrice(availableCapitalGp)
                 + " • free GE slots: " + availableGeSlots
-                + (bankCapitalObserved ? " • bank included" : " • inventory cash only"));
+                + (bankCapitalObserved ? " • bank included" : " • inventory cash only")
+                + (buyLimitHistoryReady ? " • buy limits tracked" : " • buy-limit history warming"));
             applyScannerFilter();
         });
     }
@@ -708,9 +721,10 @@ public class HeoaFlipsPanel extends PluginPanel
                 CapitalPlanner.Risk sizingRisk = "Low".equals(strategyRisk) ? CapitalPlanner.Risk.LOW
                     : "High".equals(strategyRisk) ? CapitalPlanner.Risk.AGGRESSIVE
                         : CapitalPlanner.Risk.BALANCED;
-                CapitalPlanner.Plan sizing = opportunity.buyLimit != null && opportunity.buyLimit > 0
+                Integer remainingLimit = latestRemainingLimits.get(opportunity.itemId);
+                CapitalPlanner.Plan sizing = remainingLimit != null && remainingLimit > 0
                     ? CapitalPlanner.plan(availableCapitalGp, availableGeSlots, sizingRisk,
-                        opportunity.buyPrice, opportunity.buyLimit)
+                        opportunity.buyPrice, remainingLimit)
                     : null;
                 long quantity = sizing == null ? 0L : sizing.getQuantity();
                 long totalProfit = quantity > 0L && opportunity.netPerItem > Long.MAX_VALUE / quantity
@@ -729,8 +743,12 @@ public class HeoaFlipsPanel extends PluginPanel
                 card.add(new JLabel("Estimated buy cost: "
                     + (sizing == null || quantity <= 0L ? "unavailable" : formatPrice(sizing.getCapitalGp()))));
                 card.add(new JLabel("Recent sell reference: " + formatPrice(opportunity.sellPrice)));
-                card.add(new JLabel("Buy-limit cap: " + (opportunity.buyLimit == null || opportunity.buyLimit <= 0
-                    ? "unknown" : String.format("%,d per 4h (remaining allowance not verified)", opportunity.buyLimit))));
+                String limitText = opportunity.buyLimit == null || opportunity.buyLimit <= 0
+                    ? "unknown"
+                    : !buyLimitHistoryReady ? "history warming — quantity held back for safety"
+                    : remainingLimit == null ? "unavailable"
+                    : String.format("%,d remaining in current window", remainingLimit);
+                card.add(new JLabel("Buy-limit allowance: " + limitText));
                 card.add(new JLabel("Target trade window: " + strategyTimeframe
                     + " (not a guaranteed fill time)"));
                 String trendLabel = activity == null || !activity.hasData()
