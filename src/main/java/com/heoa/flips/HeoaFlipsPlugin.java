@@ -342,7 +342,7 @@ public class HeoaFlipsPlugin extends Plugin
 
     private long getInventoryQuantity(int itemId)
     {
-        ItemContainer inventory = client.getItemContainer(InventoryID.INV);
+        ItemContainer inventory = client.getItemContainer(InventoryID.INVENTORY);
         if (inventory == null)
         {
             return 0L;
