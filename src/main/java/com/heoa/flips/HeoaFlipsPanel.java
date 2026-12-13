@@ -20,6 +20,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JOptionPane;
@@ -44,6 +45,12 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JPanel scannerRows = new JPanel();
     private final JTextField itemSearch = new JTextField();
+    private final JTextField bankrollInput = new JTextField("1,000,000,000", 12);
+    private final JComboBox<Integer> slotSelector = new JComboBox<>(new Integer[]{4, 6, 8});
+    private final JComboBox<String> riskSelector = new JComboBox<>(new String[]{"Low", "Balanced", "Aggressive"});
+    private long bankrollGp = 1_000_000_000L;
+    private int plannedSlots = 8;
+    private CapitalPlanner.Risk plannedRisk = CapitalPlanner.Risk.BALANCED;
     private volatile List<Opportunity> latestOpportunities = Collections.emptyList();
     private volatile Map<Integer, ItemMetadata> latestMetadata = Collections.emptyMap();
     private volatile Map<Integer, MarketObservation> latestObservations = Collections.emptyMap();
@@ -120,6 +127,20 @@ public class HeoaFlipsPanel extends PluginPanel
         });
         scannerHeader.add(Box.createVerticalStrut(4));
         scannerHeader.add(itemSearch);
+        JPanel capitalControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
+        bankrollInput.setToolTipText("Your available GP bankroll, numbers only or with commas.");
+        slotSelector.setSelectedItem(8);
+        riskSelector.setSelectedItem("Balanced");
+        JButton applyPlan = new JButton("Apply");
+        applyPlan.addActionListener(event -> applyCapitalSettings());
+        capitalControls.add(new JLabel("Bankroll GP"));
+        capitalControls.add(bankrollInput);
+        capitalControls.add(new JLabel("Slots"));
+        capitalControls.add(slotSelector);
+        capitalControls.add(new JLabel("Risk"));
+        capitalControls.add(riskSelector);
+        capitalControls.add(applyPlan);
+        scannerHeader.add(capitalControls);
         scannerPanel.add(scannerHeader, BorderLayout.NORTH);
         scannerPanel.add(scannerRows, BorderLayout.CENTER);
 
@@ -526,6 +547,14 @@ public class HeoaFlipsPanel extends PluginPanel
                 card.add(prices);
                 card.add(limit);
                 card.add(activityLabel);
+                CapitalPlanner.Plan plan = CapitalPlanner.plan(bankrollGp, plannedSlots,
+                    plannedRisk, opportunity.buyPrice, opportunity.buyLimit);
+                card.add(new JLabel(plan.getQuantity() > 0
+                    ? "Suggested size: " + String.format("%,d", plan.getQuantity())
+                        + " items • " + String.format("%,d gp", plan.getCapitalGp())
+                        + " slot budget"
+                    : "Suggested size: 0 • bankroll/price/buy limit too restrictive"));
+                card.add(new JLabel("Planner reserves at least 20% of bankroll; size is a cap, not a fill forecast."));
                 card.add(actions);
                 card.setAlignmentX(LEFT_ALIGNMENT);
                 scannerRows.add(card);
@@ -534,6 +563,38 @@ public class HeoaFlipsPanel extends PluginPanel
         }
         scannerRows.revalidate();
         scannerRows.repaint();
+    }
+
+    private void applyCapitalSettings()
+    {
+        try
+        {
+            String raw = bankrollInput.getText().replace(",", "").replace("_", "").trim();
+            long parsed = Long.parseLong(raw);
+            if (parsed <= 0L)
+            {
+                throw new NumberFormatException("Bankroll must be positive");
+            }
+            bankrollGp = parsed;
+            plannedSlots = (Integer) slotSelector.getSelectedItem();
+            String risk = (String) riskSelector.getSelectedItem();
+            plannedRisk = "Low".equals(risk) ? CapitalPlanner.Risk.LOW
+                : "Aggressive".equals(risk) ? CapitalPlanner.Risk.AGGRESSIVE
+                : CapitalPlanner.Risk.BALANCED;
+            status.setText("Capital plan updated. Recommendations remain estimates; review each offer manually.");
+            if (itemSearch.getText().trim().isEmpty())
+            {
+                renderOpportunities(latestOpportunities);
+            }
+            else
+            {
+                applyScannerFilter();
+            }
+        }
+        catch (NumberFormatException ex)
+        {
+            status.setText("Enter a valid positive bankroll in GP (commas are allowed).");
+        }
     }
 
     private void copyToClipboard(String value, String successMessage)
