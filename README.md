@@ -29,14 +29,15 @@ Steezy Flips is an unofficial Old School RuneScape companion. It is not affiliat
 - Catalogue results show item ID, membership status, buy limit, and only price sides that pass the freshness check; a flip estimate appears only when both sides are fresh.
 - Catalogue search shows up to 30 matching items at a time.
 - Each catalogue result can request the OSRS Wiki v2 historical time series and display a local price-and-volume chart for the selected lookback. Historical points are fetched on demand, not polled every minute.
-- The market client also retrieves the market-wide five-minute aggregate feed in one request per refresh cycle; repeated observations for the same five-minute bucket are deduplicated.
-- A conservative local activity detector compares each item's newest five-minute volume bucket with its prior observed buckets and flags unusually heavy sell-side activity, buy-side activity, or balanced unusual volume. It waits for a baseline and does not claim that volume alone predicts price direction.
+- The market client retrieves market-wide five-minute and hourly aggregate feeds in bulk; it does not loop through items with individual price requests.
+- Timeframe strategy uses separate rolling evidence windows: 5m compares consecutive five-minute buckets; 30m compares six-bucket windows; 2h, 8h, and 24h compare hourly windows. Long-horizon signals remain unavailable until enough distinct buckets have accumulated (up to 48 hourly buckets for a 24h comparison). Repeated observations of the same bucket are ignored.
+- Horizon trend scoring combines completed-trade average prices and observed buy/sell volumes. Low, Medium, and High risk apply different filters to those selected-horizon signals. These are evidence-based heuristics, not a machine-learning predictor or guaranteed direction forecast.
 - Active GE offers are reviewed from the RuneLite client on game ticks, with the display refreshed about once per second. Reviews compare the player's offer price with fresh completed-trade references and warn about stale data, unusually high/low prices, and sell pressure. They never change an offer.
-- A bankroll planner lets the player set available GP, choose 4/6/8 GE slots, and select low/balanced/aggressive sizing. It caps each suggested slot allocation, respects the published four-hour item buy limit, and reserves at least 20% of the bankroll. It does not know the player's remaining buy-limit allowance or live GE queue position.
+- The capital planner currently remains a separate/manual planning utility. Automatic per-recommendation quantity sizing, live available-GP reconciliation, and remaining four-hour buy-limit accounting are not yet complete.
 - Inventory and equipped items are tracked locally; bank contents are added when RuneLite reports the bank container. The panel estimates potential liquidation value after GE tax only when the sell-side reference is fresh. A bank snapshot is labelled with its age.
-- No account identifier or offer history is uploaded; fill records are currently kept in memory and cleared when the plugin stops.
+- The realized/unrealized FIFO ledger is stored locally per RuneLite character. The recent-fill journal and rolling market-trend warmup history are session-local and reset when the plugin restarts. No account identifier or offer history is uploaded.
 
-This is an early development build. It has not yet been tested inside a RuneLite game session. The repository includes a local development launcher and Windows batch file; the test bundle launches the official RuneLite client separately with a dedicated `heoa-test` profile. It is not a Jagex Launcher or Plugin Hub installation. Do not treat it as a finished or profitable trading system.
+This is an early development build. The user has previously loaded earlier test bundles inside a RuneLite game session; this newer strategy build still requires in-game verification. The repository includes a local development launcher and Windows batch file; the test bundle launches the official RuneLite client separately with a dedicated `heoa-test` profile. It is not a Jagex Launcher or Plugin Hub installation. Do not treat it as a finished or profitable trading system.
 
 ## Product principles
 
@@ -49,16 +50,12 @@ This is an early development build. It has not yet been tested inside a RuneLite
 
 ## Planned capabilities
 
-1. Add interactive chart range controls and richer historical item detail.
-2. Timestamp-aware price and volume ingestion with source health checks.
-3. Local historical observation store and charts.
-4. Net-margin calculations including GE tax and buy limits.
-5. Dump and unusual-volume detection.
-6. Recurring weekday/time-window analysis using local time.
-7. Recovery confirmation and downside-risk scoring.
-8. Flip ranking based on expected net return, liquidity, capital efficiency, and risk.
-9. Expand the bankroll planner with liquidity-aware position sizing, remaining buy-limit tracking where available, and cross-slot concentration controls.
-10. Paper trading and prediction scorecards.
+1. Automatic GP and GE-slot detection, quantity sizing, and total estimated profit per recommendation.
+2. Persistent four-hour buy-limit usage tracking, including pending buy-offer quantities and unknown-history safeguards.
+3. Local persistence for rolling market history so timeframe signals survive restarts.
+4. More complete position reconciliation across inventory, equipment, bank, and GE offers.
+5. Liquidity-aware fill-time ranges, price slippage warnings, and cross-slot concentration controls.
+6. Paper trading and prediction scorecards before treating strategy rankings as actionable.
 
 ## Market data
 
@@ -72,8 +69,8 @@ Current endpoints used:
 - /5m — market-wide five-minute average prices and observed buy/sell trade volumes.
 - /timeseries — on-demand historical item data.
 
-Planned ingestion:
-- /1h — additional aggregate price and volume observations for broader trend context.
+Current ingestion also uses:
+- /1h — market-wide hourly average prices and observed trade volumes for longer-horizon trend analysis.
 
 The GrandExchange.com API is useful for research and historical comparison, but its published price-source description says it reads the Wiki API. It must not be counted as an independent confirmation source without evidence of independent underlying data.
 
@@ -83,7 +80,7 @@ The RuneLite integration is a read-only research companion. It must not automate
 
 ## Development and verification
 
-Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds run the tests and package a local RuneLite development bundle as a downloadable GitHub Actions artifact. On Windows, extract the artifact and run `Run-Steezy Flips-Test.bat`; a 64-bit Java JDK 11 or newer must be installed. This opens a separate official RuneLite development client and does not alter the Jagex Launcher installation. The first in-game session is still required to verify plugin loading, market requests, and UI behavior. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
+Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds run the tests and package a local RuneLite development bundle as a downloadable GitHub Actions artifact. On Windows, extract the artifact and run `Run-Heoa-Flips-Test.bat`; a 64-bit Java JDK 11 or newer must be installed. This opens a separate official RuneLite development client and does not alter the Jagex Launcher installation. The first in-game session is still required to verify plugin loading, market requests, and UI behavior. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
 
 No profit claims are made. Recommendations must be evaluated in paper-trading mode against actual outcomes before being treated as actionable.
 
