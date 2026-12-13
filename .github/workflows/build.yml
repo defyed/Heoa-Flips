@@ -24,7 +24,7 @@ jobs:
       - name: Upload RuneLite test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: heoa-flips-runeLite-test
+          name: steezy-flips-runeLite-test
           path: |
             build/libs/heoa-flips-test.jar
             Run-Heoa-Flips-Test.bat
