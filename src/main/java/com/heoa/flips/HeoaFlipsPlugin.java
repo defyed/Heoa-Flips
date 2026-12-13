@@ -469,13 +469,26 @@ public class HeoaFlipsPlugin extends Plugin
                 }
 
                 OfferAdvisor.Side side;
-                if (offer.getState() == GrandExchangeOfferState.BUYING)
+                ActiveOfferReview.State reviewState = ActiveOfferReview.State.ACTIVE;
+                if (offer.getState() == GrandExchangeOfferState.BUYING
+                    || offer.getState() == GrandExchangeOfferState.BOUGHT
+                    || offer.getState() == GrandExchangeOfferState.CANCELLED_BUY)
                 {
                     side = OfferAdvisor.Side.BUY;
+                    if (offer.getState() == GrandExchangeOfferState.BOUGHT)
+                        reviewState = ActiveOfferReview.State.COMPLETED;
+                    else if (offer.getState() == GrandExchangeOfferState.CANCELLED_BUY)
+                        reviewState = ActiveOfferReview.State.CANCELLED;
                 }
-                else if (offer.getState() == GrandExchangeOfferState.SELLING)
+                else if (offer.getState() == GrandExchangeOfferState.SELLING
+                    || offer.getState() == GrandExchangeOfferState.SOLD
+                    || offer.getState() == GrandExchangeOfferState.CANCELLED_SELL)
                 {
                     side = OfferAdvisor.Side.SELL;
+                    if (offer.getState() == GrandExchangeOfferState.SOLD)
+                        reviewState = ActiveOfferReview.State.COMPLETED;
+                    else if (offer.getState() == GrandExchangeOfferState.CANCELLED_SELL)
+                        reviewState = ActiveOfferReview.State.CANCELLED;
                 }
                 else
                 {
@@ -484,7 +497,7 @@ public class HeoaFlipsPlugin extends Plugin
 
                 int itemId = offer.getItemId();
                 activeSlots.add(slot);
-                String identity = itemId + ":" + side.name() + ":" + offer.getPrice();
+                String identity = itemId + ":" + side.name() + ":" + offer.getPrice() + ":" + reviewState.name();
                 String previousIdentity = activeOfferIdentities.put(slot, identity);
                 if (!identity.equals(previousIdentity))
                 {
@@ -499,7 +512,7 @@ public class HeoaFlipsPlugin extends Plugin
                 reviews.add(new ActiveOfferReview(slot, itemId,
                     item == null ? "Item " + itemId : item.getName(),
                     side, offer.getPrice(), offer.getTotalQuantity(),
-                    offer.getQuantitySold(), ageSeconds, advice));
+                    offer.getQuantitySold(), ageSeconds, reviewState, advice));
             }
         }
         activeOfferIdentities.keySet().removeIf(slot -> !activeSlots.contains(slot));
