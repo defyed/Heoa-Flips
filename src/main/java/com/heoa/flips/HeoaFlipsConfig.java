@@ -3,6 +3,8 @@ package com.heoa.flips;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.Keybind;
+import java.awt.event.KeyEvent;
 
 @ConfigGroup("heoa-flips")
 public interface HeoaFlipsConfig extends Config
@@ -36,5 +38,25 @@ public interface HeoaFlipsConfig extends Config
     default String strategyRisk()
     {
         return "Medium";
+    }
+
+    @ConfigItem(
+        keyName = "enableQuickSet",
+        name = "Enable GE quick-entry",
+        description = "Allow the configured keybind to fill the selected Steezy Flips quantity or price into the open GE numeric prompt. You must review and confirm every offer."
+    )
+    default boolean enableQuickSet()
+    {
+        return false;
+    }
+
+    @ConfigItem(
+        keyName = "quickSetKeybind",
+        name = "GE quick-entry keybind",
+        description = "Key to fill the selected recommendation into the open GE price or quantity prompt. Set to Not Set to disable the key."
+    )
+    default Keybind quickSetKeybind()
+    {
+        return new Keybind(KeyEvent.VK_E, 0);
     }
 }
