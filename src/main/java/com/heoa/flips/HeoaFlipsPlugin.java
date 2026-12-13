@@ -64,6 +64,9 @@ public class HeoaFlipsPlugin extends Plugin
     @Inject
     private ItemManager itemManager;
 
+    @Inject
+    private ConfigManager configManager;
+
     private final GeFillTracker fillTracker = new GeFillTracker();
     private final ProfitLossTracker profitLossTracker = new ProfitLossTracker();
     private final MarketActivityAnalyzer activityAnalyzer = new MarketActivityAnalyzer();
@@ -105,6 +108,12 @@ public class HeoaFlipsPlugin extends Plugin
         panel = new HeoaFlipsPanel();
         panel.setRefreshAction(this::refreshNow);
         panel.setItemIconProvider(itemId -> itemManager.getImage(itemId));
+        panel.setStrategySettings(config.strategyTimeframe(), config.strategyRisk());
+        panel.setStrategySettingsAction((timeframe, risk) ->
+        {
+            configManager.setConfiguration("heoa-flips", "strategyTimeframe", timeframe);
+            configManager.setConfiguration("heoa-flips", "strategyRisk", risk);
+        });
         panel.setProfitTimeframeAction(this::refreshProfitLoss);
         panel.setIgnoreRiskAction(itemId ->
         {
