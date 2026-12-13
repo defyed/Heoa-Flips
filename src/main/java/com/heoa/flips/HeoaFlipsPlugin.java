@@ -287,10 +287,13 @@ public class HeoaFlipsPlugin extends Plugin
         }
 
         Widget geRoot = client.getWidget(InterfaceID.GeOffers.UNIVERSE);
+        Widget inputPrompt = client.getWidget(InterfaceID.Chatbox.MES_LAYER);
+        Widget searchResults = client.getWidget(InterfaceID.Chatbox.MES_LAYER_SCROLLCONTENTS);
         Widget chatInput = client.getWidget(InterfaceID.Chatbox.INPUT);
         int openItemId = client.getVarpValue(VarPlayer.CURRENT_GE_ITEM);
-        if (geRoot == null || geRoot.isHidden() || chatInput == null || chatInput.isHidden()
-            || openItemId != trade.getItemId())
+        boolean itemSearchOpen = searchResults != null && !searchResults.isHidden();
+        if (geRoot == null || geRoot.isHidden() || inputPrompt == null || inputPrompt.isHidden()
+            || chatInput == null || chatInput.isHidden() || itemSearchOpen || openItemId != trade.getItemId())
         {
             if (currentPanel != null) currentPanel.setSecondaryStatus("Price shortcut blocked: open the recommended item's GE price/quantity input first. No text was pasted.");
             return;
