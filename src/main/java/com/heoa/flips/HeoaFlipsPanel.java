@@ -47,6 +47,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private volatile List<Opportunity> latestOpportunities = Collections.emptyList();
     private volatile Map<Integer, ItemMetadata> latestMetadata = Collections.emptyMap();
     private volatile Map<Integer, MarketObservation> latestObservations = Collections.emptyMap();
+    private volatile Map<Integer, MarketActivityAnalyzer.Signal> latestActivitySignals = Collections.emptyMap();
     private final JTextArea output = new JTextArea();
     private final JTextArea fillsOutput = new JTextArea();
     private final JButton refreshButton = new JButton("Refresh market data");
@@ -194,6 +195,8 @@ public class HeoaFlipsPanel extends PluginPanel
             scannerStatus.setText("Scanner paused");
             latestOpportunities = Collections.emptyList();
             latestObservations = Collections.emptyMap();
+            latestMetadata = Collections.emptyMap();
+            latestActivitySignals = Collections.emptyMap();
             scannerRows.removeAll();
             scannerRows.add(new JLabel("Enable 'Market data' in Heoa-Flips settings."));
             scannerRows.revalidate();
@@ -212,6 +215,11 @@ public class HeoaFlipsPanel extends PluginPanel
         });
     }
 
+    public void setSecondaryStatus(String message)
+    {
+        SwingUtilities.invokeLater(() -> status.setText(message));
+    }
+
     public void setError(String message)
     {
         SwingUtilities.invokeLater(() ->
@@ -222,11 +230,14 @@ public class HeoaFlipsPanel extends PluginPanel
     }
 
     public void showData(Map<Integer, ItemMetadata> metadata,
-                         Map<Integer, MarketObservation> observations)
+                         Map<Integer, MarketObservation> observations,
+                         Map<Integer, MarketActivityAnalyzer.Signal> activitySignals)
     {
         Map<Integer, ItemMetadata> safeMetadata = metadata == null ? Collections.emptyMap() : metadata;
         Map<Integer, MarketObservation> safeObservations =
             observations == null ? Collections.emptyMap() : observations;
+        Map<Integer, MarketActivityAnalyzer.Signal> safeSignals =
+            activitySignals == null ? Collections.emptyMap() : activitySignals;
 
         long now = Instant.now().getEpochSecond();
         int freshSides = 0;
@@ -301,6 +312,7 @@ public class HeoaFlipsPanel extends PluginPanel
             latestOpportunities = Collections.unmodifiableList(new ArrayList<>(opportunities));
             latestMetadata = safeMetadata;
             latestObservations = safeObservations;
+            latestActivitySignals = safeSignals;
             scannerStatus.setText(opportunities.size() + " items with two fresh price sides • ranked by estimated net/item");
             renderOpportunities(opportunities);
             output.setText(renderedFeed);
@@ -319,12 +331,13 @@ public class HeoaFlipsPanel extends PluginPanel
             return;
         }
 
-        renderCatalogueSearch(query, latestMetadata, latestObservations);
+        renderCatalogueSearch(query, latestMetadata, latestObservations, latestActivitySignals);
     }
 
     private void renderCatalogueSearch(String query,
                                        Map<Integer, ItemMetadata> metadata,
-                                       Map<Integer, MarketObservation> observations)
+                                       Map<Integer, MarketObservation> observations,
+                                       Map<Integer, MarketActivityAnalyzer.Signal> activitySignals)
     {
         List<ItemMetadata> matches = new ArrayList<>();
         for (ItemMetadata item : metadata.values())
@@ -371,6 +384,11 @@ public class HeoaFlipsPanel extends PluginPanel
                     + " • " + (item.isMembers() ? "Members" : "Free-to-play")));
                 card.add(new JLabel("4-hour buy limit: "
                     + (item.getBuyLimit() == null ? "unknown" : String.format("%,d", item.getBuyLimit()))));
+                MarketActivityAnalyzer.Signal activity = activitySignals.get(item.getId());
+                card.add(new JLabel("5-minute activity: "
+                    + (activity == null ? "Building baseline" : activity.getDisplayLabel())
+                    + (activity != null && activity.getLevel() != MarketActivityAnalyzer.Level.INSUFFICIENT_DATA
+                        ? String.format(" (%.1fx usual)", activity.getVolumeRatio()) : "")));
                 card.add(new JLabel("Low-side reference: "
                     + (lowPrice == null ? "not fresh / unavailable" : formatPrice(lowPrice))));
                 card.add(new JLabel("High-side reference: "
@@ -458,6 +476,12 @@ public class HeoaFlipsPanel extends PluginPanel
                     + (opportunity.buyLimit == null ? "unknown" : String.format("%,d", opportunity.buyLimit))
                     + " • data age: " + opportunity.ageSeconds + "s");
                 limit.setFont(limit.getFont().deriveFont(10f));
+                MarketActivityAnalyzer.Signal activity = latestActivitySignals.get(opportunity.itemId);
+                JLabel activityLabel = new JLabel("Activity: "
+                    + (activity == null ? "Building baseline" : activity.getDisplayLabel())
+                    + (activity != null && activity.getLevel() != MarketActivityAnalyzer.Level.INSUFFICIENT_DATA
+                        ? String.format(" (%.1fx usual)", activity.getVolumeRatio()) : ""));
+                activityLabel.setFont(activityLabel.getFont().deriveFont(10f));
 
                 JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
                 JButton copyBuy = new JButton("Copy buy");
@@ -475,6 +499,7 @@ public class HeoaFlipsPanel extends PluginPanel
                 card.add(estimate);
                 card.add(prices);
                 card.add(limit);
+                card.add(activityLabel);
                 card.add(actions);
                 card.setAlignmentX(LEFT_ALIGNMENT);
                 scannerRows.add(card);
