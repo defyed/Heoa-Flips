@@ -150,7 +150,7 @@ public class HeoaFlipsPlugin extends Plugin
 
         BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         navigationButton = NavigationButton.builder()
-            .tooltip("Heoa-Flips")
+            .tooltip("Steezy Flips")
             .icon(icon)
             .priority(5)
             .panel(panel)
