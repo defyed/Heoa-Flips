@@ -25,7 +25,9 @@ Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated
 - Sidebar market scanner is now placed first, ranking items with two fresh price sides by indicative estimated net GP per item.
 - Scanner rows show low/high reference prices, data age, estimated net per item, and the published four-hour buy limit when available.
 - Buy/sell reference-price buttons copy a value to the clipboard for the player to paste manually; they do not interact with the game.
-- Scanner search filters the currently ranked opportunities by item name or item ID; a complete catalogue browser with historical item detail is still planned.
+- Scanner search looks through the loaded item catalogue by name or exact item ID, including items that are not currently ranked as opportunities.
+- Catalogue results show item ID, membership status, buy limit, and only price sides that pass the freshness check; a flip estimate appears only when both sides are fresh.
+- Catalogue search shows up to 30 matching items at a time; historical item detail and charts are still planned.
 - No account identifier or offer history is uploaded; fill records are currently kept in memory and cleared when the plugin stops.
 
 This is an early development build. It has not yet been tested inside the user's RuneLite/Jagex Launcher setup. Do not treat it as a finished or profitable trading system.
@@ -41,7 +43,7 @@ This is an early development build. It has not yet been tested inside the user's
 
 ## Planned capabilities
 
-1. Complete searchable item universe.
+1. Historical item detail and price/volume charts.
 2. Timestamp-aware price and volume ingestion with source health checks.
 3. Local historical observation store and charts.
 4. Net-margin calculations including GE tax and buy limits.
