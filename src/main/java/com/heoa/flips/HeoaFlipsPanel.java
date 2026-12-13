@@ -3,6 +3,7 @@ package com.heoa.flips;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
@@ -127,7 +128,7 @@ public class HeoaFlipsPanel extends PluginPanel
         });
         scannerHeader.add(Box.createVerticalStrut(4));
         scannerHeader.add(itemSearch);
-        JPanel capitalControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
+        JPanel capitalControls = new JPanel(new GridLayout(0, 2, 3, 2));
         bankrollInput.setToolTipText("Your available GP bankroll, numbers only or with commas.");
         slotSelector.setSelectedItem(8);
         riskSelector.setSelectedItem("Balanced");
@@ -140,6 +141,7 @@ public class HeoaFlipsPanel extends PluginPanel
         capitalControls.add(new JLabel("Risk"));
         capitalControls.add(riskSelector);
         capitalControls.add(applyPlan);
+        capitalControls.add(new JLabel(""));
         scannerHeader.add(capitalControls);
         scannerPanel.add(scannerHeader, BorderLayout.NORTH);
         scannerPanel.add(scannerRows, BorderLayout.CENTER);
