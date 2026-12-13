@@ -10,11 +10,19 @@ public final class ActiveOfferReview
     private final long offerPrice;
     private final int totalQuantity;
     private final int filledQuantity;
+    private final long ageSeconds;
     private final OfferAdvisor.Advice advice;
 
     public ActiveOfferReview(int slot, int itemId, String itemName, OfferAdvisor.Side side,
                              long offerPrice, int totalQuantity, int filledQuantity,
                              OfferAdvisor.Advice advice)
+    {
+        this(slot, itemId, itemName, side, offerPrice, totalQuantity, filledQuantity, 0L, advice);
+    }
+
+    public ActiveOfferReview(int slot, int itemId, String itemName, OfferAdvisor.Side side,
+                             long offerPrice, int totalQuantity, int filledQuantity,
+                             long ageSeconds, OfferAdvisor.Advice advice)
     {
         this.slot = slot;
         this.itemId = itemId;
@@ -23,6 +31,7 @@ public final class ActiveOfferReview
         this.offerPrice = offerPrice;
         this.totalQuantity = totalQuantity;
         this.filledQuantity = filledQuantity;
+        this.ageSeconds = Math.max(0L, ageSeconds);
         this.advice = advice;
     }
 
@@ -33,5 +42,6 @@ public final class ActiveOfferReview
     public long getOfferPrice() { return offerPrice; }
     public int getTotalQuantity() { return totalQuantity; }
     public int getFilledQuantity() { return filledQuantity; }
+    public long getAgeSeconds() { return ageSeconds; }
     public OfferAdvisor.Advice getAdvice() { return advice; }
 }
