@@ -33,6 +33,15 @@ public class CapitalPlannerTest
     }
 
     @Test
+    public void handlesMaximumLongBankrollWithoutOverflow()
+    {
+        CapitalPlanner.Plan plan = CapitalPlanner.plan(Long.MAX_VALUE, 8,
+            CapitalPlanner.Risk.AGGRESSIVE, 1L, null);
+        assertEquals(Long.MAX_VALUE / 10L, plan.getQuantity());
+        assertEquals(plan.getQuantity(), plan.getCapitalGp());
+    }
+
+    @Test
     public void rejectsMoreThanEightSlots()
     {
         CapitalPlanner.Plan plan = CapitalPlanner.plan(1_000_000L, 9,
