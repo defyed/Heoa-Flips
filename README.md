@@ -62,7 +62,7 @@ The RuneLite integration is a read-only research companion. It must not automate
 
 ## Development and verification
 
-Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
+Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
 
 No profit claims are made. Recommendations must be evaluated in paper-trading mode against actual outcomes before being treated as actionable.
 
