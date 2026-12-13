@@ -265,7 +265,7 @@ public class HeoaFlipsPanel extends PluginPanel
         {
             capitalStatus.setText("Available GP: " + formatPrice(availableCapitalGp)
                 + " • free GE slots: " + availableGeSlots
-                + (bankCapitalObserved ? " • bank included" : " • inventory cash only")
+                + (bankCapitalObserved ? " • last bank snapshot included" : " • inventory cash only")
                 + (buyLimitHistoryReady ? " • buy limits tracked" : " • buy-limit history warming"));
             applyScannerFilter();
         });
