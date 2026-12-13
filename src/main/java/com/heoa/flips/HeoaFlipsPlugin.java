@@ -37,7 +37,7 @@ import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 
 @PluginDescriptor(
-    name = "Heoa-Flips",
+    name = "Steezy Flips",
     description = "OSRS Grand Exchange market intelligence and flipping research.",
     tags = {"grandexchange", "prices", "flipping", "market"},
     configName = "heoa-flips",
