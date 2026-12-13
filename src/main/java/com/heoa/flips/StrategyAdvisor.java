@@ -32,22 +32,47 @@ public final class StrategyAdvisor
                                String timeframe)
     {
         if (netPerItem <= 0L) return 0.0d;
-        if (signal == null) return netPerItem * 0.45d;
-        MarketActivityAnalyzer.Level level = signal.getLevel();
-        double multiplier = 1.0d;
-        if (level == MarketActivityAnalyzer.Level.HEAVY_SELL_ACTIVITY) multiplier = 0.35d;
-        else if (level == MarketActivityAnalyzer.Level.HEAVY_BUY_ACTIVITY) multiplier = 1.35d;
-        else if (level == MarketActivityAnalyzer.Level.UNUSUAL_VOLUME) multiplier = 0.8d;
-        else if (level == MarketActivityAnalyzer.Level.INSUFFICIENT_DATA) multiplier = 0.45d;
-
-        if ("5m".equals(timeframe) || "30m".equals(timeframe))
+        MarketActivityAnalyzer.Level level = signal == null
+            ? MarketActivityAnalyzer.Level.INSUFFICIENT_DATA : signal.getLevel();
+        double multiplier;
+        if ("5m".equals(timeframe))
         {
-            double volumeBoost = Math.min(0.5d, Math.max(0.0d, signal.getVolumeRatio() - 1.0d) * 0.1d);
-            multiplier += volumeBoost;
+            multiplier = level == MarketActivityAnalyzer.Level.HEAVY_BUY_ACTIVITY ? 1.65d
+                : level == MarketActivityAnalyzer.Level.NORMAL ? 1.0d
+                : level == MarketActivityAnalyzer.Level.UNUSUAL_VOLUME ? 0.65d
+                : level == MarketActivityAnalyzer.Level.HEAVY_SELL_ACTIVITY ? 0.20d : 0.10d;
         }
-        else if ("24h".equals(timeframe) && level == MarketActivityAnalyzer.Level.NORMAL)
+        else if ("30m".equals(timeframe))
         {
-            multiplier += 0.1d;
+            multiplier = level == MarketActivityAnalyzer.Level.HEAVY_BUY_ACTIVITY ? 1.40d
+                : level == MarketActivityAnalyzer.Level.NORMAL ? 1.10d
+                : level == MarketActivityAnalyzer.Level.UNUSUAL_VOLUME ? 0.75d
+                : level == MarketActivityAnalyzer.Level.HEAVY_SELL_ACTIVITY ? 0.35d : 0.40d;
+        }
+        else if ("2h".equals(timeframe))
+        {
+            multiplier = level == MarketActivityAnalyzer.Level.HEAVY_BUY_ACTIVITY ? 1.20d
+                : level == MarketActivityAnalyzer.Level.NORMAL ? 1.10d
+                : level == MarketActivityAnalyzer.Level.UNUSUAL_VOLUME ? 0.85d
+                : level == MarketActivityAnalyzer.Level.HEAVY_SELL_ACTIVITY ? 0.55d : 0.75d;
+        }
+        else if ("8h".equals(timeframe))
+        {
+            multiplier = level == MarketActivityAnalyzer.Level.NORMAL ? 1.20d
+                : level == MarketActivityAnalyzer.Level.HEAVY_BUY_ACTIVITY ? 1.05d
+                : level == MarketActivityAnalyzer.Level.UNUSUAL_VOLUME ? 0.90d
+                : level == MarketActivityAnalyzer.Level.HEAVY_SELL_ACTIVITY ? 0.65d : 0.85d;
+        }
+        else
+        {
+            multiplier = level == MarketActivityAnalyzer.Level.NORMAL ? 1.25d
+                : level == MarketActivityAnalyzer.Level.HEAVY_BUY_ACTIVITY ? 0.95d
+                : level == MarketActivityAnalyzer.Level.UNUSUAL_VOLUME ? 0.85d
+                : level == MarketActivityAnalyzer.Level.HEAVY_SELL_ACTIVITY ? 0.70d : 0.85d;
+        }
+        if (signal != null && ("5m".equals(timeframe) || "30m".equals(timeframe)))
+        {
+            multiplier += Math.min(0.25d, Math.max(0.0d, signal.getVolumeRatio() - 1.0d) * 0.05d);
         }
         return netPerItem * multiplier;
     }
