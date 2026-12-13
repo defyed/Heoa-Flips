@@ -150,9 +150,9 @@ public class HeoaFlipsPanel extends PluginPanel
     {
         List<MarketHistoryPoint> safePoints = points == null ? Collections.emptyList() : points;
         StringBuilder text = new StringBuilder();
-        text.append(itemName).append(" — ").append(lookback).append(" history\\n")
-            .append("Historical aggregates, not live offers or guaranteed fill prices.\\n")
-            .append("Points returned: ").append(safePoints.size()).append("\\n\\n");
+        text.append(itemName).append(" — ").append(lookback).append(" history\n")
+            .append("Historical aggregates, not live offers or guaranteed fill prices.\n")
+            .append("Points returned: ").append(safePoints.size()).append("\n\n");
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM d, HH:mm")
             .withZone(ZoneId.systemDefault());
         for (int i = safePoints.size() - 1; i >= 0; i--)
@@ -162,7 +162,7 @@ public class HeoaFlipsPanel extends PluginPanel
                 .append(" | avg buy: ").append(formatDecimal(point.getAverageHighPrice()))
                 .append(" | avg sell: ").append(formatDecimal(point.getAverageLowPrice()))
                 .append(" | buy vol: ").append(formatVolume(point.getHighPriceVolume()))
-                .append(" | sell vol: ").append(formatVolume(point.getLowPriceVolume())).append("\\n");
+                .append(" | sell vol: ").append(formatVolume(point.getLowPriceVolume())).append("\n");
         }
         if (safePoints.isEmpty())
         {
