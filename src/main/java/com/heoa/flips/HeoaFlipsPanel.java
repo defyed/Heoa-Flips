@@ -46,7 +46,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private static final int MAX_SCANNER_ROWS = 20;
     private static final int MAX_CATALOGUE_RESULTS = 30;
 
-    private final JLabel status = new JLabel("Market data is disabled. Enable it in Heoa-Flips settings.");
+    private final JLabel status = new JLabel("Market data is disabled. Enable it in Steezy Flips settings.");
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JLabel periodProfitLabel = new JLabel("— GP");
     private final JLabel unrealizedLabel = new JLabel("Unrealized: awaiting tracked purchases");
@@ -365,7 +365,7 @@ public class HeoaFlipsPanel extends PluginPanel
             }
             content.setPreferredSize(new Dimension(760, 470));
             JOptionPane.showMessageDialog(this, content,
-                "Heoa-Flips — " + itemName + " (" + lookback + ")", JOptionPane.INFORMATION_MESSAGE);
+                "Steezy Flips — " + itemName + " (" + lookback + ")", JOptionPane.INFORMATION_MESSAGE);
         });
     }
 
@@ -386,10 +386,10 @@ public class HeoaFlipsPanel extends PluginPanel
             latestMetadata = Collections.emptyMap();
             latestActivitySignals = Collections.emptyMap();
             scannerRows.removeAll();
-            scannerRows.add(new JLabel("Enable 'Market data' in Heoa-Flips settings."));
+            scannerRows.add(new JLabel("Enable 'Market data' in Steezy Flips settings."));
             scannerRows.revalidate();
             scannerRows.repaint();
-            output.setText("Enable 'Market data' in Heoa-Flips settings to connect.\n"
+            output.setText("Enable 'Market data' in Steezy Flips settings to connect.\n"
                 + "This setting is off by default.");
         });
     }
