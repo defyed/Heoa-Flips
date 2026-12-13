@@ -64,7 +64,15 @@ final class GeRecommendationOverlay extends Overlay
         }
 
         int openItemId = client.getVarpValue(VarPlayer.CURRENT_GE_ITEM);
-        if (openItemId != trade.getItemId())
+        String displayedItem = itemDescription.getText();
+        String expectedItem = trade.getItemName() == null ? ""
+            : trade.getItemName().trim().toLowerCase(java.util.Locale.ROOT);
+        String normalizedDisplayedItem = displayedItem == null ? ""
+            : displayedItem.replaceAll("<[^>]*>", "").trim().toLowerCase(java.util.Locale.ROOT);
+        boolean itemIdMatches = openItemId == trade.getItemId();
+        boolean displayedNameMatches = !expectedItem.isEmpty()
+            && normalizedDisplayedItem.contains(expectedItem);
+        if (!itemIdMatches && !displayedNameMatches)
         {
             return null;
         }
