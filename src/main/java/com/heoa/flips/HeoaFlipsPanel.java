@@ -320,7 +320,7 @@ public class HeoaFlipsPanel extends PluginPanel
                     row.setLayout(new BoxLayout(row, BoxLayout.Y_AXIS));
                     row.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
                         BorderFactory.createEmptyBorder(4, 5, 4, 5)));
-                    JLabel title = new JLabel(name + " • " + String.format("%,d", alert.getQuantity()));
+                    JLabel title = itemNameLabel(alert.getItemId(), name + " • " + String.format("%,d", alert.getQuantity()));
                     title.setFont(title.getFont().deriveFont(Font.BOLD, 11f));
                     row.add(title);
                     row.add(new JLabel("Estimated loss if sold now: -" + formatPrice(alert.getEstimatedLossGp())
