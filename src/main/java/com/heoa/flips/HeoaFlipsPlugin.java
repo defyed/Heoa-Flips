@@ -37,6 +37,7 @@ import net.runelite.client.ui.NavigationButton;
     tags = {"grandexchange", "prices", "flipping", "market"},
     configName = "heoa-flips",
     enabledByDefault = true,
+    developerPlugin = true,
     internalName = "heoa_flips"
 )
 public class HeoaFlipsPlugin extends Plugin
