@@ -82,7 +82,7 @@ public class HeoaFlipsPanel extends PluginPanel
         offersOutput.setLineWrap(true);
         offersOutput.setWrapStyleWord(true);
         offersOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-        offersOutput.setText("No active GE offers detected.\\nOffer reviews update from your live client state.");
+        offersOutput.setText("No active GE offers detected.\nOffer reviews update from your live client state.");
 
         scannerRows.setLayout(new BoxLayout(scannerRows, BoxLayout.Y_AXIS));
         scannerRows.setBorder(BorderFactory.createEmptyBorder(4, 2, 4, 2));
@@ -542,7 +542,7 @@ public class HeoaFlipsPanel extends PluginPanel
         StringBuilder text = new StringBuilder();
         if (safeOffers.isEmpty())
         {
-            text.append("No active GE offers detected.\\n")
+            text.append("No active GE offers detected.\n")
                 .append("Open offers are reviewed from your live RuneLite client state.");
         }
         else
@@ -551,11 +551,11 @@ public class HeoaFlipsPanel extends PluginPanel
             {
                 text.append("GE slot ").append(offer.getSlot() + 1)
                     .append(" | ").append(offer.getSide())
-                    .append(" | ").append(offer.getItemName()).append("\\n")
+                    .append(" | ").append(offer.getItemName()).append("\n")
                     .append("  Offer: ").append(formatPrice(offer.getOfferPrice()))
                     .append(" | filled ").append(offer.getFilledQuantity())
-                    .append("/").append(offer.getTotalQuantity()).append("\\n")
-                    .append("  Review: ").append(offer.getAdvice().getExplanation()).append("\\n\\n");
+                    .append("/").append(offer.getTotalQuantity()).append("\n")
+                    .append("  Review: ").append(offer.getAdvice().getExplanation()).append("\n\n");
             }
             text.append("Read-only advice. Prices are completed-trade references, not live GE order-book quotes.");
         }
