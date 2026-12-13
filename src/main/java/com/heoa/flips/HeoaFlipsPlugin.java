@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -61,6 +63,7 @@ public class HeoaFlipsPlugin extends Plugin
     private final MarketActivityAnalyzer activityAnalyzer = new MarketActivityAnalyzer();
     private final OwnedItemTracker ownedItemTracker = new OwnedItemTracker();
     private final Deque<GeFillTracker.FillDelta> recentFills = new ArrayDeque<>();
+    private final Set<Integer> ignoredRiskItems = new HashSet<>();
 
     private HeoaFlipsPanel panel;
     private NavigationButton navigationButton;
@@ -89,11 +92,17 @@ public class HeoaFlipsPlugin extends Plugin
         ownedItemTracker.clear();
         ownedContainersSeeded = false;
         recentFills.clear();
+        ignoredRiskItems.clear();
         seedExistingOffers();
 
         panel = new HeoaFlipsPanel();
         panel.setRefreshAction(this::refreshNow);
         panel.setProfitTimeframeAction(this::refreshProfitLoss);
+        panel.setIgnoreRiskAction(itemId ->
+        {
+            ignoredRiskItems.add(itemId);
+            refreshProfitLoss();
+        });
         panel.setHistoryAction((itemId, lookback) -> marketDataClient.fetchTimeseries(itemId, lookback,
             points ->
             {
@@ -140,6 +149,7 @@ public class HeoaFlipsPlugin extends Plugin
         ownedItemTracker.clear();
         ownedContainersSeeded = false;
         recentFills.clear();
+        ignoredRiskItems.clear();
         if (navigationButton != null)
         {
             clientToolbar.removeNavigation(navigationButton);
@@ -366,6 +376,10 @@ public class HeoaFlipsPlugin extends Plugin
         }
         ProfitLossTracker.Snapshot snapshot = profitLossTracker.snapshot(nowMillis, timeframeMillis, sellPrices);
         currentPanel.showProfitLoss(snapshot, !sellPrices.isEmpty());
+        List<PositionRiskAdvisor.Alert> riskAlerts = PositionRiskAdvisor.evaluate(
+            profitLossTracker.getOpenPositions(), sellPrices);
+        riskAlerts.removeIf(alert -> ignoredRiskItems.contains(alert.getItemId()));
+        currentPanel.showRiskAlerts(riskAlerts, metadata);
     }
 
     private void refreshOwnedItemReviews()
