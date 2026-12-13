@@ -915,20 +915,20 @@ public class HeoaFlipsPanel extends PluginPanel
         }
         else
         {
-            final Opportunity selectedReplacement = selectedReplacement;
-            final long selectedReplacementGpPerHour = selectedReplacementGpPerHour;
+            final Opportunity replacementChoice = selectedReplacement;
+            final long replacementGpPerHour = selectedReplacementGpPerHour;
             int suggestions = 0;
             for (ActiveOfferReview offer : safeOffers)
             {
                 if (offer.getSide() != OfferAdvisor.Side.BUY
-                    || offer.getItemId() == selectedReplacement.itemId
+                    || offer.getItemId() == replacementChoice.itemId
                     || !isSlowBuyOffer(offer))
                 {
                     continue;
                 }
                 long currentEstimate = estimateForItem(offer.getItemId());
                 if (currentEstimate > 0L
-                    && selectedReplacementGpPerHour < currentEstimate + Math.max(100_000L, currentEstimate / 4L))
+                    && replacementGpPerHour < currentEstimate + Math.max(100_000L, currentEstimate / 4L))
                 {
                     continue;
                 }
@@ -943,12 +943,12 @@ public class HeoaFlipsPanel extends PluginPanel
                 current.setFont(current.getFont().deriveFont(Font.BOLD, 11f));
                 suggestion.add(current);
                 suggestion.add(new JLabel("Current buy offer: " + offer.getAdvice().getExplanation()));
-                JLabel replacement = itemNameLabel(selectedReplacement.itemId,
-                    "Possible replacement: " + selectedReplacement.name);
+                JLabel replacement = itemNameLabel(replacementChoice.itemId,
+                    "Possible replacement: " + replacementChoice.name);
                 replacement.setFont(replacement.getFont().deriveFont(Font.BOLD, 11f));
                 suggestion.add(replacement);
                 suggestion.add(new JLabel("Volume-based estimate: "
-                    + formatSignedGp(selectedReplacementGpPerHour) + "/hr (not a fill prediction)"));
+                    + formatSignedGp(replacementGpPerHour) + "/hr (not a fill prediction)"));
                 if (currentEstimate > 0L)
                 {
                     suggestion.add(new JLabel("Current item's comparable estimate: "
@@ -959,18 +959,18 @@ public class HeoaFlipsPanel extends PluginPanel
                 select.setToolTipText("Selects the replacement for quick-entry; it does not cancel the current offer.");
                 select.addActionListener(event ->
                 {
-                    Integer limit = latestRemainingLimits.get(selectedReplacement.itemId);
-                    Integer sizingLimit = buyLimitHistoryReady ? limit : selectedReplacement.buyLimit;
+                    Integer limit = latestRemainingLimits.get(replacementChoice.itemId);
+                    Integer sizingLimit = buyLimitHistoryReady ? limit : replacementChoice.buyLimit;
                     CapitalPlanner.Risk risk = "Low".equals(strategyRisk) ? CapitalPlanner.Risk.LOW
                         : "High".equals(strategyRisk) ? CapitalPlanner.Risk.AGGRESSIVE : CapitalPlanner.Risk.BALANCED;
                     CapitalPlanner.Plan plan = sizingLimit != null && sizingLimit > 0
                         ? CapitalPlanner.plan(availableCapitalGp, 1, risk,
-                            selectedReplacement.buyPrice, sizingLimit) : null;
+                            replacementChoice.buyPrice, sizingLimit) : null;
                     long quantity = plan == null ? 0L : plan.getQuantity();
                     if (quantity > 0L)
                     {
-                        quickSetAction.accept(new QuickSetTrade(selectedReplacement.itemId,
-                            selectedReplacement.name, selectedReplacement.buyPrice, selectedReplacement.sellPrice,
+                        quickSetAction.accept(new QuickSetTrade(replacementChoice.itemId,
+                            replacementChoice.name, replacementChoice.buyPrice, replacementChoice.sellPrice,
                             quantity, Instant.now().getEpochSecond()));
                         status.setText("Replacement selected. Review/cancel the old GE offer yourself before creating the new one.");
                     }
