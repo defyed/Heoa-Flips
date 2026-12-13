@@ -722,9 +722,10 @@ public class HeoaFlipsPanel extends PluginPanel
                     : "High".equals(strategyRisk) ? CapitalPlanner.Risk.AGGRESSIVE
                         : CapitalPlanner.Risk.BALANCED;
                 Integer remainingLimit = latestRemainingLimits.get(opportunity.itemId);
-                CapitalPlanner.Plan sizing = remainingLimit != null && remainingLimit > 0
+                Integer sizingLimit = buyLimitHistoryReady ? remainingLimit : opportunity.buyLimit;
+                CapitalPlanner.Plan sizing = sizingLimit != null && sizingLimit > 0
                     ? CapitalPlanner.plan(availableCapitalGp, availableGeSlots, sizingRisk,
-                        opportunity.buyPrice, remainingLimit)
+                        opportunity.buyPrice, sizingLimit)
                     : null;
                 long quantity = sizing == null ? 0L : sizing.getQuantity();
                 long totalProfit = quantity > 0L && opportunity.netPerItem > Long.MAX_VALUE / quantity
@@ -745,7 +746,8 @@ public class HeoaFlipsPanel extends PluginPanel
                 card.add(new JLabel("Recent sell reference: " + formatPrice(opportunity.sellPrice)));
                 String limitText = opportunity.buyLimit == null || opportunity.buyLimit <= 0
                     ? "unknown"
-                    : !buyLimitHistoryReady ? "history warming — quantity held back for safety"
+                    : !buyLimitHistoryReady
+                        ? String.format("prior usage unknown; provisional cap %,d", opportunity.buyLimit)
                     : remainingLimit == null ? "unavailable"
                     : String.format("%,d remaining in current window", remainingLimit);
                 card.add(new JLabel("Buy-limit allowance: " + limitText));
