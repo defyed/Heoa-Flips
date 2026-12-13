@@ -61,7 +61,8 @@ public final class OfferAdvisor
                 long estimatedNetPerItem = MarketMath.calculateNetProfit(
                     lowReference, highReference, itemName);
                 long minimumNetPerItem = Math.max(1L,
-                    (lowReference * MINIMUM_NET_MARGIN_PERCENT + 99L) / 100L);
+                    lowReference / (100L / MINIMUM_NET_MARGIN_PERCENT)
+                        + (lowReference % (100L / MINIMUM_NET_MARGIN_PERCENT) == 0L ? 0L : 1L));
                 if (estimatedNetPerItem >= minimumNetPerItem)
                 {
                     return new Advice(Action.BUY_REPRICE_SUGGESTED,
