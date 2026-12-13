@@ -2,6 +2,12 @@ package com.heoa.flips;
 
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
+import java.awt.AWTException;
+import java.awt.Robot;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -33,6 +39,8 @@ import net.runelite.api.events.GrandExchangeOfferChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.input.KeyManager;
+import net.runelite.client.input.KeyListener;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -80,6 +88,9 @@ public class HeoaFlipsPlugin extends Plugin
     @Inject
     private ClientThread clientThread;
 
+    @Inject
+    private KeyManager keyManager;
+
     private final GeFillTracker fillTracker = new GeFillTracker();
     private final ProfitLossTracker profitLossTracker = new ProfitLossTracker();
     private final BuyLimitTracker buyLimitTracker = new BuyLimitTracker();
@@ -111,6 +122,25 @@ public class HeoaFlipsPlugin extends Plugin
     private final Map<Integer, String> activeOfferIdentities = new java.util.HashMap<>();
     private final Map<Integer, Long> activeOfferFirstSeenMillis = new java.util.HashMap<>();
 
+    private final KeyListener quickEntryKeyListener = new KeyListener()
+    {
+        @Override
+        public void keyTyped(KeyEvent event) { }
+
+        @Override
+        public void keyReleased(KeyEvent event) { }
+
+        @Override
+        public void keyPressed(KeyEvent event)
+        {
+            if (config.quickEntryHotkey().matches(event))
+            {
+                event.consume();
+                clientThread.invokeLater(HeoaFlipsPlugin.this::pasteSuggestedPriceIntoGeInput);
+            }
+        }
+    };
+
     @Provides
     HeoaFlipsConfig provideConfig(ConfigManager configManager)
     {
@@ -121,6 +151,7 @@ public class HeoaFlipsPlugin extends Plugin
     protected void startUp()
     {
         geRecommendationOverlay = new GeRecommendationOverlay(client, () -> activeQuickSetTrade);
+        keyManager.registerKeyListener(quickEntryKeyListener);
         overlayManager.add(geRecommendationOverlay);
         fillTracker.clear();
         profitLossTracker.clear();
@@ -203,6 +234,7 @@ public class HeoaFlipsPlugin extends Plugin
     @Override
     protected void shutDown()
     {
+        keyManager.unregisterKeyListener(quickEntryKeyListener);
         if (geRecommendationOverlay != null)
         {
             overlayManager.remove(geRecommendationOverlay);
@@ -232,6 +264,60 @@ public class HeoaFlipsPlugin extends Plugin
         }
         panel = null;
         requestInFlight = false;
+    }
+
+    private void pasteSuggestedPriceIntoGeInput()
+    {
+        QuickSetTrade trade = activeQuickSetTrade;
+        HeoaFlipsPanel currentPanel = panel;
+        if (trade == null)
+        {
+            if (currentPanel != null) currentPanel.setSecondaryStatus("No active recommendation. Select a suggested item first.");
+            return;
+        }
+
+        long now = System.currentTimeMillis() / 1000L;
+        if (trade.getObservedAtEpochSeconds() <= 0L || now < trade.getObservedAtEpochSeconds()
+            || now - trade.getObservedAtEpochSeconds() > 180L)
+        {
+            if (currentPanel != null) currentPanel.setSecondaryStatus("Price shortcut blocked: recommendation is stale. Refresh suggestions first.");
+            return;
+        }
+
+        Widget geRoot = client.getWidget(InterfaceID.GeOffers.UNIVERSE);
+        Widget chatInput = client.getWidget(InterfaceID.Chatbox.INPUT);
+        int openItemId = client.getVarpValue(VarPlayer.CURRENT_GE_ITEM);
+        if (geRoot == null || geRoot.isHidden() || chatInput == null || chatInput.isHidden()
+            || openItemId != trade.getItemId())
+        {
+            if (currentPanel != null) currentPanel.setSecondaryStatus("Price shortcut blocked: open the recommended item's GE price/quantity input first. No text was pasted.");
+            return;
+        }
+
+        try
+        {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
+                new StringSelection(Long.toString(trade.getBuyPrice())), null);
+            Robot robot = new Robot();
+            robot.setAutoDelay(35);
+            int pasteModifier = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+            int modifierKey = (pasteModifier & InputEvent.META_DOWN_MASK) != 0
+                ? KeyEvent.VK_META : KeyEvent.VK_CONTROL;
+            robot.keyPress(modifierKey);
+            robot.keyPress(KeyEvent.VK_V);
+            robot.keyRelease(KeyEvent.VK_V);
+            robot.keyRelease(modifierKey);
+            if (currentPanel != null)
+            {
+                currentPanel.setSecondaryStatus("Pasted " + String.format("%,d", trade.getBuyPrice())
+                    + " GP for " + trade.getItemName() + ". Review it, then confirm the offer yourself.");
+            }
+        }
+        catch (AWTException | IllegalStateException | java.awt.HeadlessException | SecurityException ex)
+        {
+            if (currentPanel != null) currentPanel.setSecondaryStatus("Could not paste automatically. The suggested price is "
+                + String.format("%,d", trade.getBuyPrice()) + " GP; use Copy buy price and paste manually.");
+        }
     }
 
     private void seedExistingOffers()
