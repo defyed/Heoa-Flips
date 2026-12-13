@@ -19,12 +19,10 @@ import net.runelite.client.ui.NavigationButton;
 @PluginDescriptor(
     name = "Heoa-Flips",
     description = "OSRS Grand Exchange market intelligence and flipping research.",
-    tags = {"grand exchange", "prices", "flipping", "market"},
+    tags = {"grandexchange", "prices", "flipping", "market"},
     configName = "heoa-flips",
     enabledByDefault = true,
-    isExternal = true,
-    loadWhenOutdated = false,
-    internalName = "heoa-flips"
+    internalName = "heoa_flips"
 )
 public class HeoaFlipsPlugin extends Plugin
 {
@@ -134,7 +132,7 @@ public class HeoaFlipsPlugin extends Plugin
         }
     }
 
-    private void refreshNow()
+    private synchronized void refreshNow()
     {
         if (!config.enableMarketData() || requestInFlight)
         {
