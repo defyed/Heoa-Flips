@@ -59,4 +59,34 @@ public class StrategyAdvisorTest
         assertFalse(StrategyAdvisor.isAllowed(0L, null, "8h", "High"));
         assertFalse(StrategyAdvisor.isAllowed(-1L, null, "24h", "High"));
     }
+
+    private MarketTrendAnalyzer.Signal trend(MarketTrendAnalyzer.Level level)
+    {
+        try
+        {
+            java.lang.reflect.Constructor<MarketTrendAnalyzer.Signal> constructor =
+                MarketTrendAnalyzer.Signal.class.getDeclaredConstructor(
+                    MarketTrendAnalyzer.Level.class, double.class, double.class, long.class);
+            constructor.setAccessible(true);
+            return constructor.newInstance(level, 1.5d, 2.0d, 100L);
+        }
+        catch (Exception ex)
+        {
+            throw new AssertionError(ex);
+        }
+    }
+
+    @Test
+    public void horizonRiskFiltersAndRankingUseTheSelectedTrend()
+    {
+        MarketTrendAnalyzer.Signal rising = trend(MarketTrendAnalyzer.Level.RISING);
+        MarketTrendAnalyzer.Signal falling = trend(MarketTrendAnalyzer.Level.FALLING);
+        assertTrue(StrategyAdvisor.isAllowedTrend(1000L, rising, "8h", "Low"));
+        assertFalse(StrategyAdvisor.isAllowedTrend(1000L, falling, "8h", "Low"));
+        assertFalse(StrategyAdvisor.isAllowedTrend(1000L, falling, "24h", "Medium"));
+        assertTrue(StrategyAdvisor.isAllowedTrend(1000L, falling, "24h", "High"));
+        assertTrue(StrategyAdvisor.scoreTrend(1000L, rising, "8h")
+            > StrategyAdvisor.scoreTrend(1000L, falling, "8h"));
+    }
+
 }
