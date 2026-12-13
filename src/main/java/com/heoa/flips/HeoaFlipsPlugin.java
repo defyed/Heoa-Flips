@@ -17,6 +17,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.GrandExchangeOffer;
 import net.runelite.api.GrandExchangeOfferState;
 import net.runelite.api.events.GrandExchangeOfferChanged;
+import net.runelite.api.events.GameTick;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -61,6 +62,7 @@ public class HeoaFlipsPlugin extends Plugin
     private volatile Map<Integer, MarketActivityAnalyzer.Signal> activitySignals = Collections.emptyMap();
     private volatile boolean mappingLoaded;
     private volatile boolean requestInFlight;
+    private long lastOfferUiUpdateMillis;
 
     @Provides
     HeoaFlipsConfig provideConfig(ConfigManager configManager)
@@ -98,6 +100,7 @@ public class HeoaFlipsPlugin extends Plugin
                 }
             }));
         panel.showRecentFills(new ArrayList<>(recentFills), metadata);
+        panel.showActiveOffers(Collections.emptyList());
 
         BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         navigationButton = NavigationButton.builder()
@@ -175,6 +178,67 @@ public class HeoaFlipsPlugin extends Plugin
                 panel.showRecentFills(new ArrayList<>(recentFills), metadata);
             }
         }
+        refreshActiveOfferReviews();
+    }
+
+    @Subscribe
+    public void onGameTick(GameTick event)
+    {
+        long now = System.currentTimeMillis();
+        if (now - lastOfferUiUpdateMillis >= 1000L)
+        {
+            lastOfferUiUpdateMillis = now;
+            refreshActiveOfferReviews();
+        }
+    }
+
+    private void refreshActiveOfferReviews()
+    {
+        HeoaFlipsPanel currentPanel = panel;
+        if (currentPanel == null)
+        {
+            return;
+        }
+
+        GrandExchangeOffer[] offers = client.getGrandExchangeOffers();
+        List<ActiveOfferReview> reviews = new ArrayList<>();
+        if (offers != null)
+        {
+            long now = System.currentTimeMillis() / 1000L;
+            for (int slot = 0; slot < offers.length; slot++)
+            {
+                GrandExchangeOffer offer = offers[slot];
+                if (offer == null)
+                {
+                    continue;
+                }
+
+                OfferAdvisor.Side side;
+                if (offer.getState() == GrandExchangeOfferState.BUYING)
+                {
+                    side = OfferAdvisor.Side.BUY;
+                }
+                else if (offer.getState() == GrandExchangeOfferState.SELLING)
+                {
+                    side = OfferAdvisor.Side.SELL;
+                }
+                else
+                {
+                    continue;
+                }
+
+                int itemId = offer.getItemId();
+                ItemMetadata item = metadata.get(itemId);
+                OfferAdvisor.Advice advice = OfferAdvisor.evaluate(
+                    itemId, side, offer.getPrice(), observations.get(itemId),
+                    activitySignals.get(itemId), now);
+                reviews.add(new ActiveOfferReview(slot, itemId,
+                    item == null ? "Item " + itemId : item.getName(),
+                    side, offer.getPrice(), offer.getTotalQuantity(),
+                    offer.getQuantitySold(), advice));
+            }
+        }
+        currentPanel.showActiveOffers(reviews);
     }
 
     private static GeFillTracker.OfferSnapshot toSnapshot(GrandExchangeOffer offer)
@@ -231,6 +295,8 @@ public class HeoaFlipsPlugin extends Plugin
         {
             stopScheduler();
             activitySignals = Collections.emptyMap();
+            observations = Collections.emptyMap();
+            activityAnalyzer.clear();
             if (panel != null)
             {
                 panel.setDisabled();
