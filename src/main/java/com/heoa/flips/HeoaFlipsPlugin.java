@@ -149,13 +149,18 @@ public class HeoaFlipsPlugin extends Plugin
         {
             marketDataClient.fetchMapping(result ->
             {
+                if (!config.enableMarketData())
+                {
+                    requestInFlight = false;
+                    return;
+                }
                 metadata = result;
                 mappingLoaded = true;
                 requestLatest();
             }, error ->
             {
                 requestInFlight = false;
-                if (panel != null)
+                if (panel != null && config.enableMarketData())
                 {
                     panel.setError(error);
                 }
@@ -169,6 +174,12 @@ public class HeoaFlipsPlugin extends Plugin
 
     private void requestLatest()
     {
+        if (!config.enableMarketData())
+        {
+            requestInFlight = false;
+            return;
+        }
+
         marketDataClient.fetchLatest(result ->
         {
             observations = result;
@@ -180,7 +191,7 @@ public class HeoaFlipsPlugin extends Plugin
         }, error ->
         {
             requestInFlight = false;
-            if (panel != null)
+            if (panel != null && config.enableMarketData())
             {
                 panel.setError(error);
             }
