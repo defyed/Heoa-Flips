@@ -180,6 +180,114 @@ public class MarketDataClient
         });
     }
 
+    public void fetchTimeseries(int itemId, String lookback,
+                                Consumer<java.util.List<MarketHistoryPoint>> onSuccess,
+                                Consumer<String> onError)
+    {
+        if (itemId <= 0 || !isSupportedLookback(lookback))
+        {
+            onError.accept("Choose a valid item and history range.");
+            return;
+        }
+
+        Request request = new Request.Builder()
+            .url(API_ROOT + "/timeseries?id=" + itemId + "&lookback=" + lookback)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json")
+            .get()
+            .build();
+
+        httpClient.newCall(request).enqueue(new Callback()
+        {
+            @Override
+            public void onFailure(Call call, IOException exception)
+            {
+                log.debug("OSRS historical price request failed for item {}", itemId, exception);
+                onError.accept("Historical price request failed: " + safeMessage(exception));
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException
+            {
+                try (Response closeable = response)
+                {
+                    if (!closeable.isSuccessful() || closeable.body() == null)
+                    {
+                        onError.accept("Historical price service returned HTTP " + closeable.code());
+                        return;
+                    }
+
+                    JsonObject root = new JsonParser().parse(closeable.body().string()).getAsJsonObject();
+                    JsonElement dataElement = root.get("data");
+                    if (dataElement == null || !dataElement.isJsonArray())
+                    {
+                        onError.accept("Historical price response had an unexpected format.");
+                        return;
+                    }
+
+                    java.util.List<MarketHistoryPoint> points = new java.util.ArrayList<>();
+                    for (JsonElement element : dataElement.getAsJsonArray())
+                    {
+                        if (!element.isJsonObject())
+                        {
+                            continue;
+                        }
+                        JsonObject point = element.getAsJsonObject();
+                        try
+                        {
+                            Long timestamp = readLong(point, "timestamp");
+                            if (timestamp == null || timestamp < 0L)
+                            {
+                                continue;
+                            }
+                            points.add(new MarketHistoryPoint(
+                                timestamp,
+                                readDecimal(point, "avgHighPrice"),
+                                readDecimal(point, "avgLowPrice"),
+                                readLong(point, "highPriceVolume"),
+                                readLong(point, "lowPriceVolume")
+                            ));
+                        }
+                        catch (RuntimeException parseError)
+                        {
+                            log.debug("Skipping malformed historical price point for item {}", itemId);
+                        }
+                    }
+
+                    onSuccess.accept(Collections.unmodifiableList(points));
+                }
+                catch (RuntimeException parseError)
+                {
+                    log.debug("Could not parse OSRS historical-price response for item {}", itemId, parseError);
+                    onError.accept("Historical price response could not be understood.");
+                }
+            }
+        });
+    }
+
+    private static boolean isSupportedLookback(String lookback)
+    {
+        return "6h".equals(lookback) || "24h".equals(lookback)
+            || "7d".equals(lookback) || "30d".equals(lookback)
+            || "6m".equals(lookback) || "1y".equals(lookback);
+    }
+
+    private static java.math.BigDecimal readDecimal(JsonObject object, String key)
+    {
+        if (!object.has(key) || object.get(key).isJsonNull())
+        {
+            return null;
+        }
+        try
+        {
+            return object.get(key).getAsBigDecimal();
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
+    }
+
     private static Long readLong(JsonObject object, String key)
     {
         if (!object.has(key) || object.get(key).isJsonNull())
