@@ -584,8 +584,14 @@ public class HeoaFlipsPanel extends PluginPanel
 
                 if (lowFresh && highFresh)
                 {
-                    card.add(new JLabel("Indicative net/item: "
-                        + formatSignedGp(MarketMath.calculateNetProfit(lowPrice, highPrice))));
+                    long estimate = MarketMath.calculateNetProfit(lowPrice, highPrice);
+                    JLabel estimateLabel = new JLabel(formatSignedGp(estimate));
+                    estimateLabel.setFont(estimateLabel.getFont().deriveFont(Font.BOLD, 12f));
+                    estimateLabel.setForeground(estimate > 0L
+                        ? new java.awt.Color(35, 145, 75)
+                        : estimate < 0L ? new java.awt.Color(190, 55, 55)
+                            : javax.swing.UIManager.getColor("Label.foreground"));
+                    card.add(estimateLabel);
                     card.add(new JLabel("Oldest price side: "
                         + Math.max(observation.getBuyAgeSeconds(now), observation.getSellAgeSeconds(now)) + "s"));
                 }
@@ -662,9 +668,12 @@ public class HeoaFlipsPanel extends PluginPanel
                 name.setFont(name.getFont().deriveFont(Font.BOLD, 13f));
                 JLabel buy = new JLabel("BUY at: " + formatPrice(opportunity.buyPrice));
                 buy.setFont(buy.getFont().deriveFont(Font.BOLD, 12f));
-                JLabel profit = new JLabel("Expected net: " + formatSignedGp(opportunity.netPerItem)
-                    + " / item");
-                profit.setFont(profit.getFont().deriveFont(Font.BOLD, 12f));
+                JLabel profit = new JLabel(formatSignedGp(opportunity.netPerItem));
+                profit.setFont(profit.getFont().deriveFont(Font.BOLD, 13f));
+                profit.setForeground(opportunity.netPerItem > 0L
+                    ? new java.awt.Color(35, 145, 75)
+                    : opportunity.netPerItem < 0L ? new java.awt.Color(190, 55, 55)
+                        : javax.swing.UIManager.getColor("Label.foreground"));
                 card.add(name);
                 card.add(buy);
                 card.add(profit);
