@@ -558,7 +558,7 @@ public class HeoaFlipsPanel extends PluginPanel
         if (query.isEmpty())
         {
             scannerStatus.setText(latestOpportunities.size()
-                + " items with two fresh price sides • ranked by estimated net/item");
+                + " items with two fresh price sides • selected horizon and risk applied");
             renderOpportunities(latestOpportunities);
             return;
         }
