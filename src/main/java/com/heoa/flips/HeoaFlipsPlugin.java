@@ -485,7 +485,9 @@ public class HeoaFlipsPlugin extends Plugin
         {
             return;
         }
-        long availableGp = Math.max(0, ownedItemTracker.getCombinedQuantities().getOrDefault(995, 0));
+        // Only spendable coins physically in the inventory are trading capital.
+        // Bank snapshots are for owned-item valuation and must never inflate the flip bankroll.
+        long availableGp = Math.max(0, ownedItemTracker.getInventoryQuantity(995));
         int freeSlots = 0;
         GrandExchangeOffer[] offers = client.getGrandExchangeOffers();
         if (offers != null)
