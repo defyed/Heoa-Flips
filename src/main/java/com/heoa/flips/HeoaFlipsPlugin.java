@@ -32,6 +32,8 @@ import net.runelite.api.VarPlayer;
 import net.runelite.api.Varbits;
 import net.runelite.api.widgets.ComponentID;
 import net.runelite.api.widgets.Widget;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.api.events.GrandExchangeOfferChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.config.ConfigManager;
@@ -65,6 +67,9 @@ public class HeoaFlipsPlugin extends Plugin
 
     @Inject
     private ClientToolbar clientToolbar;
+
+    @Inject
+    private OverlayManager overlayManager;
 
     @Inject
     private HeoaFlipsConfig config;
@@ -111,6 +116,7 @@ public class HeoaFlipsPlugin extends Plugin
     private boolean trendHistoryFetchInFlight;
     private String loadedLedgerAccount;
     private volatile QuickSetTrade activeQuickSetTrade;
+    private GeRecommendationOverlay geRecommendationOverlay;
     private final Map<Integer, String> activeOfferIdentities = new java.util.HashMap<>();
     private final Map<Integer, Long> activeOfferFirstSeenMillis = new java.util.HashMap<>();
 
@@ -145,6 +151,8 @@ public class HeoaFlipsPlugin extends Plugin
     protected void startUp()
     {
         keyManager.registerKeyListener(quickSetKeyListener);
+        geRecommendationOverlay = new GeRecommendationOverlay(client, () -> activeQuickSetTrade);
+        overlayManager.add(geRecommendationOverlay);
         fillTracker.clear();
         profitLossTracker.clear();
         buyLimitTracker.clear();
@@ -225,6 +233,11 @@ public class HeoaFlipsPlugin extends Plugin
     protected void shutDown()
     {
         keyManager.unregisterKeyListener(quickSetKeyListener);
+        if (geRecommendationOverlay != null)
+        {
+            overlayManager.remove(geRecommendationOverlay);
+            geRecommendationOverlay = null;
+        }
         activeQuickSetTrade = null;
         stopScheduler();
         saveLedger();
