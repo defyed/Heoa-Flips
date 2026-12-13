@@ -17,7 +17,7 @@ Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated
 - 60-second refresh cadence; no per-item request loops.
 - Basic Grand Exchange tax-aware net-profit calculation with unit tests.
 
-**Milestone 2 — local fill observation (in progress):**
+**Milestone 2 — local market and offer intelligence (in progress):**
 - Read-only listener for RuneLite Grand Exchange offer-change events.
 - Captures positive fill deltas for the user's own offers, including partial fills.
 - Seeds existing offers at startup to avoid counting old filled quantities as new trades.
@@ -29,6 +29,10 @@ Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated
 - Catalogue results show item ID, membership status, buy limit, and only price sides that pass the freshness check; a flip estimate appears only when both sides are fresh.
 - Catalogue search shows up to 30 matching items at a time.
 - Each catalogue result can request the OSRS Wiki v2 seven-day time series and display timestamped average high/low prices plus traded volumes. Historical points are fetched on demand, not polled every minute.
+- The market client also retrieves the market-wide five-minute aggregate feed in one request per refresh cycle; repeated observations for the same five-minute bucket are deduplicated.
+- A conservative local activity detector compares each item's newest five-minute volume bucket with its prior observed buckets and flags unusually heavy sell-side activity, buy-side activity, or balanced unusual volume. It waits for a baseline and does not claim that volume alone predicts price direction.
+- Active GE offers are reviewed from the RuneLite client on game ticks, with the display refreshed about once per second. Reviews compare the player's offer price with fresh completed-trade references and warn about stale data, unusually high/low prices, and sell pressure. They never change an offer.
+- Inventory and equipped items are tracked locally; bank contents are added when RuneLite reports the bank container. The panel estimates potential liquidation value after GE tax only when the sell-side reference is fresh. A bank snapshot is labelled with its age.
 - No account identifier or offer history is uploaded; fill records are currently kept in memory and cleared when the plugin stops.
 
 This is an early development build. It has not yet been tested inside the user's RuneLite/Jagex Launcher setup. Do not treat it as a finished or profitable trading system.
@@ -64,10 +68,11 @@ https://prices.runescape.wiki/api/v2/osrs
 Current endpoints used:
 - /mapping — item metadata and buy limits.
 - /latest — latest observed instant-buy and instant-sell prices with separate timestamps.
+- /5m — market-wide five-minute average prices and observed buy/sell trade volumes.
+- /timeseries — on-demand historical item data.
 
 Planned ingestion:
-- /5m and /1h — aggregate price and volume observations.
-- /timeseries — historical item data for model research.
+- /1h — additional aggregate price and volume observations for broader trend context.
 
 The GrandExchange.com API is useful for research and historical comparison, but its published price-source description says it reads the Wiki API. It must not be counted as an independent confirmation source without evidence of independent underlying data.
 
