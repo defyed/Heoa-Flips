@@ -14,7 +14,7 @@ public class HeoaFlipsPluginDescriptorTest
     {
         PluginDescriptor descriptor = HeoaFlipsPlugin.class.getAnnotation(PluginDescriptor.class);
         assertNotNull("Plugin descriptor must be present at runtime", descriptor);
-        assertEquals("Heoa-Flips", descriptor.name());
+        assertEquals("Steezy Flips", descriptor.name());
         assertTrue("Local RuneLite test launcher requires developerPlugin=true",
             descriptor.developerPlugin());
     }
