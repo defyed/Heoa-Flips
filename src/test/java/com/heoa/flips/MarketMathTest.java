@@ -33,5 +33,9 @@ public class MarketMathTest
         assertEquals(0L, MarketMath.calculateTax(10_000L, "Energy potion(4)"));
         assertEquals(0L, MarketMath.calculateTax(10_000L, "Games necklace(8)"));
         assertEquals(200L, MarketMath.calculateTax(10_000L, "Abyssal whip"));
+        assertEquals(5_000_000L, MarketMath.calculateTax(500_000_000L, "Abyssal whip"));
+        assertEquals(0L, MarketMath.calculateTax(500_000_000L, "Old school bond"));
+        assertEquals(0L, MarketMath.calculateTax(10_000L, "Ardougne teleport (tablet)"));
+        assertEquals(0L, MarketMath.calculateTax(10_000L, "Ring of dueling(8)"));
     }
 }
