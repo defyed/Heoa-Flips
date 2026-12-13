@@ -65,6 +65,8 @@ public class HeoaFlipsPlugin extends Plugin
     private static final int MAX_SESSION_FILLS = 100;
     private static final int MAX_HISTORY_SEED_ITEMS = 30;
 
+    private enum QuickEntryField { NONE, QUANTITY, PRICE }
+
     @Inject
     private Client client;
 
@@ -120,7 +122,7 @@ public class HeoaFlipsPlugin extends Plugin
     private String loadedLedgerAccount;
     private volatile QuickSetTrade activeQuickSetTrade;
     private int preparedSearchItemId = -1;
-    private volatile boolean quickEntryReady;
+    private volatile QuickEntryField quickEntryField = QuickEntryField.NONE;
     private GeRecommendationOverlay geRecommendationOverlay;
     private final Map<Integer, String> activeOfferIdentities = new java.util.HashMap<>();
     private final Map<Integer, Long> activeOfferFirstSeenMillis = new java.util.HashMap<>();
@@ -136,10 +138,11 @@ public class HeoaFlipsPlugin extends Plugin
         @Override
         public void keyPressed(KeyEvent event)
         {
-            if (config.quickEntryHotkey().matches(event) && quickEntryReady)
+            QuickEntryField field = quickEntryField;
+            if (config.quickEntryHotkey().matches(event) && field != QuickEntryField.NONE)
             {
                 event.consume();
-                clientThread.invokeLater(HeoaFlipsPlugin.this::pasteSuggestedPriceIntoGeInput);
+                clientThread.invokeLater(() -> HeoaFlipsPlugin.this.pasteSuggestedValueIntoGeInput(field));
             }
         }
     };
@@ -189,14 +192,13 @@ public class HeoaFlipsPlugin extends Plugin
         });
         panel.setQuickSetAction(trade ->
         {
-            activeQuickSetTrade = trade;
-            if (trade != null)
+            if (activeQuickSetTrade == null || trade == null
+                || activeQuickSetTrade.getItemId() != trade.getItemId())
             {
-                panel.setSecondaryStatus("Current recommendation: " + trade.getItemName()
-                    + " • buy " + String.format("%,d", trade.getBuyPrice())
-                    + " • quantity " + String.format("%,d", trade.getBuyQuantity())
-                    + ". GE guide appears only when this item's offer setup is open. Enter and confirm manually.");
+                preparedSearchItemId = -1;
             }
+            activeQuickSetTrade = trade;
+            quickEntryField = QuickEntryField.NONE;
         });
         panel.setHistoryAction((itemId, lookback) -> marketDataClient.fetchTimeseries(itemId, lookback,
             points ->
@@ -269,41 +271,45 @@ public class HeoaFlipsPlugin extends Plugin
         requestInFlight = false;
     }
 
-    private void pasteSuggestedPriceIntoGeInput()
+    private void pasteSuggestedValueIntoGeInput(QuickEntryField requestedField)
     {
         QuickSetTrade trade = activeQuickSetTrade;
         HeoaFlipsPanel currentPanel = panel;
-        if (trade == null)
+        if (trade == null || requestedField == null || requestedField == QuickEntryField.NONE)
         {
-            if (currentPanel != null) currentPanel.setSecondaryStatus("No active recommendation. Select a suggested item first.");
             return;
         }
 
         long now = System.currentTimeMillis() / 1000L;
+        Widget geRoot = client.getWidget(InterfaceID.GeOffers.UNIVERSE);
+        Widget chatInput = client.getWidget(InterfaceID.Chatbox.INPUT);
+        int openItemId = client.getVarpValue(VarPlayer.CURRENT_GE_ITEM);
+        QuickEntryField liveField = detectQuickEntryField();
         if (trade.getObservedAtEpochSeconds() <= 0L || now < trade.getObservedAtEpochSeconds()
-            || now - trade.getObservedAtEpochSeconds() > 180L)
+            || now - trade.getObservedAtEpochSeconds() > 180L
+            || geRoot == null || geRoot.isHidden()
+            || chatInput == null || chatInput.isHidden()
+            || openItemId != trade.getItemId() || liveField != requestedField)
         {
-            if (currentPanel != null) currentPanel.setSecondaryStatus("Price shortcut blocked: recommendation is stale. Refresh suggestions first.");
+            quickEntryField = QuickEntryField.NONE;
+            if (currentPanel != null)
+            {
+                currentPanel.setSecondaryStatus("Hotkey blocked: the matching GE quantity/price prompt is not active. Nothing was pasted.");
+            }
             return;
         }
 
-        Widget geRoot = client.getWidget(InterfaceID.GeOffers.UNIVERSE);
-        Widget inputPrompt = client.getWidget(InterfaceID.Chatbox.MES_LAYER);
-        Widget searchResults = client.getWidget(InterfaceID.Chatbox.MES_LAYER_SCROLLCONTENTS);
-        Widget chatInput = client.getWidget(InterfaceID.Chatbox.INPUT);
-        int openItemId = client.getVarpValue(VarPlayer.CURRENT_GE_ITEM);
-        boolean itemSearchOpen = searchResults != null && !searchResults.isHidden();
-        if (geRoot == null || geRoot.isHidden() || inputPrompt == null || inputPrompt.isHidden()
-            || chatInput == null || chatInput.isHidden() || itemSearchOpen || openItemId != trade.getItemId())
+        long value = requestedField == QuickEntryField.QUANTITY
+            ? trade.getBuyQuantity() : trade.getBuyPrice();
+        if (value <= 0L)
         {
-            if (currentPanel != null) currentPanel.setSecondaryStatus("Price shortcut blocked: open the recommended item's GE price/quantity input first. No text was pasted.");
             return;
         }
 
         try
         {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(
-                new StringSelection(Long.toString(trade.getBuyPrice())), null);
+                new StringSelection(Long.toString(value)), null);
             Robot robot = new Robot();
             robot.setAutoDelay(35);
             int pasteModifier = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
@@ -315,15 +321,44 @@ public class HeoaFlipsPlugin extends Plugin
             robot.keyRelease(modifierKey);
             if (currentPanel != null)
             {
-                currentPanel.setSecondaryStatus("Pasted " + String.format("%,d", trade.getBuyPrice())
-                    + " GP for " + trade.getItemName() + ". Review it, then confirm the offer yourself.");
+                currentPanel.setSecondaryStatus("Pasted AI " + requestedField.name().toLowerCase(java.util.Locale.ROOT)
+                    + ": " + String.format("%,d", value) + ". Review before confirming.");
             }
         }
         catch (AWTException | IllegalStateException | java.awt.HeadlessException | SecurityException ex)
         {
-            if (currentPanel != null) currentPanel.setSecondaryStatus("Could not paste automatically. The suggested price is "
-                + String.format("%,d", trade.getBuyPrice()) + " GP; use Copy buy price and paste manually.");
+            if (currentPanel != null)
+            {
+                currentPanel.setSecondaryStatus("Paste unavailable. AI " + requestedField.name().toLowerCase(java.util.Locale.ROOT)
+                    + ": " + String.format("%,d", value) + ". Use clipboard manually.");
+            }
         }
+    }
+
+    private QuickEntryField detectQuickEntryField()
+    {
+        StringBuilder prompt = new StringBuilder();
+        int[] promptWidgetIds = {InterfaceID.Chatbox.MES_TEXT, InterfaceID.Chatbox.MES_TEXT2,
+            InterfaceID.Chatbox.INPUT};
+        for (int widgetId : promptWidgetIds)
+        {
+            Widget widget = client.getWidget(widgetId);
+            if (widget != null && !widget.isHidden() && widget.getText() != null)
+            {
+                prompt.append(' ').append(widget.getText());
+            }
+        }
+        String text = prompt.toString().replaceAll("<[^>]*>", " ")
+            .toLowerCase(java.util.Locale.ROOT);
+        if (text.contains("quantity") || text.contains("amount"))
+        {
+            return QuickEntryField.QUANTITY;
+        }
+        if (text.contains("price"))
+        {
+            return QuickEntryField.PRICE;
+        }
+        return QuickEntryField.NONE;
     }
 
     private void seedExistingOffers()
@@ -432,7 +467,7 @@ public class HeoaFlipsPlugin extends Plugin
         QuickSetTrade trade = activeQuickSetTrade;
         if (trade == null)
         {
-            quickEntryReady = false;
+            quickEntryField = QuickEntryField.NONE;
             return;
         }
         long now = System.currentTimeMillis() / 1000L;
@@ -441,14 +476,15 @@ public class HeoaFlipsPlugin extends Plugin
         Widget searchResults = client.getWidget(InterfaceID.Chatbox.MES_LAYER_SCROLLCONTENTS);
         Widget chatInput = client.getWidget(InterfaceID.Chatbox.INPUT);
         boolean itemSearchOpen = searchResults != null && !searchResults.isHidden();
-        quickEntryReady = trade.getObservedAtEpochSeconds() > 0L
+        boolean fresh = trade.getObservedAtEpochSeconds() > 0L
             && now >= trade.getObservedAtEpochSeconds()
-            && now - trade.getObservedAtEpochSeconds() <= 180L
-            && geRoot != null && !geRoot.isHidden()
+            && now - trade.getObservedAtEpochSeconds() <= 180L;
+        boolean matchingSetup = geRoot != null && !geRoot.isHidden()
             && inputPrompt != null && !inputPrompt.isHidden()
             && chatInput != null && !chatInput.isHidden()
             && !itemSearchOpen
             && client.getVarpValue(VarPlayer.CURRENT_GE_ITEM) == trade.getItemId();
+        quickEntryField = fresh && matchingSetup ? detectQuickEntryField() : QuickEntryField.NONE;
     }
 
     private void prepareRecommendationSearch()
