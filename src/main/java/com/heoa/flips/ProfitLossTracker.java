@@ -147,6 +147,42 @@ public final class ProfitLossTracker
         return total;
     }
 
+    /** Returns aggregate open cost-basis positions for live downside monitoring. */
+    public synchronized java.util.List<OpenPosition> getOpenPositions()
+    {
+        java.util.Map<Integer, OpenPosition> grouped = new java.util.HashMap<>();
+        for (Lot lot : openLots)
+        {
+            OpenPosition prior = grouped.get(lot.itemId);
+            if (prior == null)
+            {
+                grouped.put(lot.itemId, new OpenPosition(lot.itemId, lot.quantity, lot.totalCostGp));
+            }
+            else
+            {
+                prior.quantity += lot.quantity;
+                prior.totalCostGp = safeAdd(prior.totalCostGp, lot.totalCostGp);
+            }
+        }
+        return new java.util.ArrayList<>(grouped.values());
+    }
+
+    public static final class OpenPosition
+    {
+        private final int itemId;
+        private int quantity;
+        private long totalCostGp;
+        private OpenPosition(int itemId, int quantity, long totalCostGp)
+        {
+            this.itemId = itemId;
+            this.quantity = quantity;
+            this.totalCostGp = totalCostGp;
+        }
+        public int getItemId() { return itemId; }
+        public int getQuantity() { return quantity; }
+        public long getTotalCostGp() { return totalCostGp; }
+    }
+
     public synchronized void clear()
     {
         openLots.clear();
