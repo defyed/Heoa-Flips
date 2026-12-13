@@ -2,49 +2,70 @@
 
 **OSRS Grand Exchange market intelligence for RuneLite.**
 
-Heoa-Flips is being built as a local-first market research and flipping assistant. Its first goal is to help one player make better-informed Grand Exchange decisions using timestamp-aware market observations, historical patterns, risk controls, and transparent calculations.
+Heoa-Flips is a local-first market research and flipping assistant. Its first goal is to help players make better-informed Grand Exchange decisions using timestamp-aware market observations, historical patterns, risk controls, and transparent calculations.
 
-> Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated with or endorsed by Jagex or RuneLite.
+Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated with or endorsed by Jagex or RuneLite.
+
+## Current development status
+
+**Milestone 1 — initial market-data foundation:**
+- RuneLite sidebar shell.
+- Public OSRS Wiki API v2 item mapping and latest-price retrieval.
+- Separate timestamps for instant-buy and instant-sell observations.
+- Market data requests are opt-in and disabled by default.
+- 60-second refresh cadence; no per-item request loops.
+- Basic Grand Exchange tax-aware net-profit calculation with unit tests.
+
+This is an early development build. It has not yet been compiled or tested inside the user's RuneLite/Jagex Launcher setup. Do not treat it as a finished or profitable trading system.
 
 ## Product principles
 
-- **Evidence over hype:** every recommendation should show its inputs, data age, assumptions, and confidence.
-- **No pretend order book:** public price feeds are observations of completed trades, not a view of every live GE offer.
-- **Risk before projected profit:** account for GE tax, buy limits, liquidity, stale prices, concentration, and downside.
-- **Local-first:** keep player settings, research history, and paper-trading records on the user's machine by default.
-- **Human-controlled trading:** Heoa-Flips provides analysis and alerts; the player makes and manages every in-game offer.
-- **No paid dependency by default:** begin with reliable public data. Add paid services only when testing demonstrates a measurable improvement.
+- Evidence over hype: show inputs, data age, assumptions, and confidence.
+- No pretend order book: public price feeds are completed-trade observations, not every live GE offer.
+- Risk before projected profit: account for tax, buy limits, liquidity, stale observations, concentration, and downside.
+- Local-first: keep player settings and research history on the user's machine by default.
+- Human-controlled trading: the player manually makes and manages every in-game offer.
+- No paid dependency by default: add paid services only after tests show a measurable data-quality improvement.
 
 ## Planned capabilities
 
-1. Full tradeable-item universe and searchable item profiles.
+1. Complete searchable item universe.
 2. Timestamp-aware price and volume ingestion with source health checks.
-3. Historical charts and local observation storage.
-4. Net-margin calculations including Grand Exchange tax and buy limits.
-5. Market-dump and unusual-volume detection.
-6. Recurring weekday/time-window analysis, including local-time patterns.
+3. Local historical observation store and charts.
+4. Net-margin calculations including GE tax and buy limits.
+5. Dump and unusual-volume detection.
+6. Recurring weekday/time-window analysis using local time.
 7. Recovery confirmation and downside-risk scoring.
 8. Flip ranking based on expected net return, liquidity, capital efficiency, and risk.
 9. Bankroll tiers, custom bankroll, GE-slot planning, and concentration limits.
-10. Paper trading and prediction scorecards to measure whether the system is actually useful.
+10. Paper trading and prediction scorecards.
 
 ## Market data
 
-The initial research phase will evaluate public OSRS market feeds, including:
+The initial primary source is the OSRS Wiki Real-time Prices API, using API v2 at:
 
-- [OSRS Wiki Real-time Prices](https://prices.runescape.wiki/)
-- [GrandExchange.com public API](https://grandexchange.com/developers)
+https://prices.runescape.wiki/api/v2/osrs
 
-These sources provide useful trade observations and historical data, but they do not expose the complete live Grand Exchange order book. A provider that republishes the same underlying feed is not an independent confirmation source. Heoa-Flips must preserve timestamps for each price side and clearly flag stale observations.
+Current endpoints used:
+- /mapping — item metadata and buy limits.
+- /latest — latest observed instant-buy and instant-sell prices with separate timestamps.
+
+Planned ingestion:
+- /5m and /1h — aggregate price and volume observations.
+- /timeseries — historical item data for model research.
+
+The GrandExchange.com API is useful for research and historical comparison, but its published price-source description says it reads the Wiki API. It must not be counted as an independent confirmation source without evidence of independent underlying data.
 
 ## RuneLite and game-integrity boundary
 
-The RuneLite integration is intended to be a read-only research companion. It must not automate mouse or keyboard input, type prices into the game, submit/cancel offers, or otherwise perform in-game actions for the player. Network requests must be asynchronous and opt-in where required by RuneLite policy. Before public release, the implementation must be checked against the current RuneLite Plugin Hub rules and Jagex third-party client rules.
+The RuneLite integration is a read-only research companion. It must not automate mouse or keyboard input, type prices into the game, submit or cancel offers, or otherwise perform in-game actions for the player. Third-party network access is opt-in and disabled by default. Network requests must be asynchronous and must not block the client thread.
 
-## Development status
+## Development and verification
 
-Early development. No profit claims are made. Recommendations will be tested in paper-trading mode before being treated as actionable.
+Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
+
+No profit claims are made. Recommendations must be evaluated in paper-trading mode against actual outcomes before being treated as actionable.
 
 ## License
 
-License to be selected before public distribution. Third-party data and RuneLite remain subject to their own terms and policies.
+A permissive license will be selected before public distribution. Third-party data and RuneLite remain subject to their own terms and policies.
