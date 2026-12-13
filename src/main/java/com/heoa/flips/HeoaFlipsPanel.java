@@ -51,6 +51,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JLabel capitalStatus = new JLabel("Available GP: waiting for RuneLite account data...");
     private final JLabel periodProfitLabel = new JLabel("— GP");
+    private final JLabel hourlyTargetLabel = new JLabel("1H realized: waiting for observed fills • target 1,000,000 GP/hr");
     private final JLabel unrealizedLabel = new JLabel("Unrealized: awaiting tracked purchases");
     private String strategyTimeframe = "2h";
     private String strategyRisk = "Medium";
@@ -114,6 +115,8 @@ public class HeoaFlipsPanel extends PluginPanel
         unrealizedLabel.setFont(unrealizedLabel.getFont().deriveFont(10f));
         profitBlock.add(profitCaption);
         profitBlock.add(periodProfitLabel);
+        hourlyTargetLabel.setFont(hourlyTargetLabel.getFont().deriveFont(Font.BOLD, 11f));
+        profitBlock.add(hourlyTargetLabel);
         profitBlock.add(unrealizedLabel);
 
         JPanel header = new JPanel();
@@ -329,6 +332,17 @@ public class HeoaFlipsPanel extends PluginPanel
     }
 
 
+    public void showHourlyPerformance(long realizedLastHourGp, boolean hasObservedFills)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            String value = hasObservedFills ? formatSignedGp(realizedLastHourGp) : "No observed fills yet";
+            hourlyTargetLabel.setText("1H realized: " + value + " • target 1,000,000 GP/hr");
+            hourlyTargetLabel.setForeground(hasObservedFills && realizedLastHourGp >= 1_000_000L
+                ? new java.awt.Color(35, 145, 75) : javax.swing.UIManager.getColor("Label.foreground"));
+        });
+    }
+
     public void setIgnoreRiskAction(IntConsumer action)
     {
         this.ignoreRiskAction = action == null ? itemId -> { } : action;
@@ -503,7 +517,7 @@ public class HeoaFlipsPanel extends PluginPanel
             }
 
             ItemMetadata item = safeMetadata.get(observation.getItemId());
-            long netPerItem = MarketMath.calculateNetProfit(buyPrice, sellPrice);
+            long netPerItem = MarketMath.calculateNetProfit(buyPrice, sellPrice, item == null ? null : item.getName());
             opportunities.add(new Opportunity(
                 observation.getItemId(),
                 item == null ? "Item " + observation.getItemId() : item.getName(),
@@ -635,7 +649,7 @@ public class HeoaFlipsPanel extends PluginPanel
 
                 if (lowFresh && highFresh)
                 {
-                    long estimate = MarketMath.calculateNetProfit(lowPrice, highPrice);
+                    long estimate = MarketMath.calculateNetProfit(lowPrice, highPrice, item.getName());
                     JLabel estimateLabel = new JLabel(formatSignedGp(estimate));
                     estimateLabel.setFont(estimateLabel.getFont().deriveFont(Font.BOLD, 12f));
                     estimateLabel.setForeground(estimate > 0L
