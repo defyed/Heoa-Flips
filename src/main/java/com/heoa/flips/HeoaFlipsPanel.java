@@ -45,13 +45,13 @@ public class HeoaFlipsPanel extends PluginPanel
 
         output.setEditable(false);
         output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        output.setText("Market observations will appear here.\\n\\n"
-            + "Prices are completed-trade observations, not live GE offers.\\n"
+        output.setText("Market observations will appear here.\n\n"
+            + "Prices are completed-trade observations, not live GE offers.\n"
             + "A missing or old timestamp is not a usable quote.");
 
         fillsOutput.setEditable(false);
         fillsOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-        fillsOutput.setText("No fills observed yet.\\nThis journal records changes seen by this RuneLite client only.");
+        fillsOutput.setText("No fills observed yet.\nThis journal records changes seen by this RuneLite client only.");
 
         refreshButton.addActionListener(event -> refreshAction.run());
 
@@ -81,7 +81,7 @@ public class HeoaFlipsPanel extends PluginPanel
         SwingUtilities.invokeLater(() ->
         {
             status.setText("Market data disabled");
-            output.setText("Enable 'Market data' in Heoa-Flips settings to connect.\\n"
+            output.setText("Enable 'Market data' in Heoa-Flips settings to connect.\n"
                 + "This setting is off by default.");
         });
     }
@@ -113,14 +113,14 @@ public class HeoaFlipsPanel extends PluginPanel
         }
 
         StringBuilder text = new StringBuilder();
-        text.append("Tracked items: ").append(safeObservations.size()).append("\\n")
-            .append("Catalogue items: ").append(safeMetadata.size()).append("\\n")
-            .append("Fresh price sides (<= 3 min): ").append(freshSides).append("\\n")
-            .append("Stale/missing price sides: ").append(staleSides).append("\\n")
-            .append("Updated locally: ").append(TIME_FORMAT.format(Instant.now())).append("\\n\\n")
-            .append("LATEST OBSERVATIONS (not order-book quotes)\\n")
-            .append("Each side is judged independently.\\n")
-            .append("--------------------------------------\\n");
+        text.append("Tracked items: ").append(safeObservations.size()).append("\n")
+            .append("Catalogue items: ").append(safeMetadata.size()).append("\n")
+            .append("Fresh price sides (<= 3 min): ").append(freshSides).append("\n")
+            .append("Stale/missing price sides: ").append(staleSides).append("\n")
+            .append("Updated locally: ").append(TIME_FORMAT.format(Instant.now())).append("\n\n")
+            .append("LATEST OBSERVATIONS (not order-book quotes)\n")
+            .append("Each side is judged independently.\n")
+            .append("--------------------------------------\n");
 
         safeObservations.values().stream()
             .sorted(Comparator.comparingLong((MarketObservation observation) ->
@@ -130,16 +130,16 @@ public class HeoaFlipsPanel extends PluginPanel
             {
                 ItemMetadata item = safeMetadata.get(observation.getItemId());
                 String name = item == null ? "Item " + observation.getItemId() : item.getName();
-                text.append(name).append("\\n")
+                text.append(name).append("\n")
                     .append("  Instant-buy: ")
                     .append(formatPrice(observation.getInstantBuyPrice()))
-                    .append(" | ").append(formatSide(observation.isBuyFresh(now), observation.getBuyAgeSeconds(now))).append("\\n")
+                    .append(" | ").append(formatSide(observation.isBuyFresh(now), observation.getBuyAgeSeconds(now))).append("\n")
                     .append("  Instant-sell: ")
                     .append(formatPrice(observation.getInstantSellPrice()))
-                    .append(" | ").append(formatSide(observation.isSellFresh(now), observation.getSellAgeSeconds(now))).append("\\n");
+                    .append(" | ").append(formatSide(observation.isSellFresh(now), observation.getSellAgeSeconds(now))).append("\n");
             });
 
-        text.append("\\nFreshness is a filter, not a profit signal.\\n")
+        text.append("\nFreshness is a filter, not a profit signal.\n")
             .append("Public prices can lag actual in-game trades.");
 
         final String rendered = text.toString();
@@ -158,8 +158,8 @@ public class HeoaFlipsPanel extends PluginPanel
         StringBuilder text = new StringBuilder();
         if (safeFills.isEmpty())
         {
-            text.append("No new fills observed yet.\\n")
-                .append("Only updates received by this RuneLite client are recorded.\\n")
+            text.append("No new fills observed yet.\n")
+                .append("Only updates received by this RuneLite client are recorded.\n")
                 .append("The first observation of an offer is used as a baseline.");
         }
         else
@@ -171,13 +171,13 @@ public class HeoaFlipsPanel extends PluginPanel
                 String name = item == null ? "Item " + fill.getItemId() : item.getName();
                 text.append(FILL_TIME_FORMAT.format(Instant.ofEpochMilli(fill.getObservedAtEpochMillis())))
                     .append(" | ").append(fill.getSide())
-                    .append(" | ").append(name).append("\\n")
+                    .append(" | ").append(name).append("\n")
                     .append("  +").append(fill.getQuantity()).append(" @ ")
                     .append(String.format("%,d gp avg", fill.getAveragePrice()))
                     .append(" | ").append(String.format("%,d gp", fill.getTotalGp()))
-                    .append(" | slot ").append(fill.getSlot() + 1).append("\\n");
+                    .append(" | slot ").append(fill.getSlot() + 1).append("\n");
             }
-            text.append("\\nSession-only journal. Not uploaded or saved between sessions.");
+            text.append("\nSession-only journal. Not uploaded or saved between sessions.");
         }
         final String rendered = text.toString();
         SwingUtilities.invokeLater(() ->
