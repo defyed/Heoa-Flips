@@ -180,6 +180,82 @@ public class MarketDataClient
         });
     }
 
+    public void fetchFiveMinuteVolume(Consumer<Map<Integer, MarketVolumeObservation>> onSuccess,
+                                      Consumer<String> onError)
+    {
+        Request request = new Request.Builder()
+            .url(API_ROOT + "/5m")
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json")
+            .get()
+            .build();
+
+        httpClient.newCall(request).enqueue(new Callback()
+        {
+            @Override
+            public void onFailure(Call call, IOException exception)
+            {
+                log.debug("OSRS five-minute volume request failed", exception);
+                onError.accept("Market volume request failed: " + safeMessage(exception));
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) throws IOException
+            {
+                try (Response closeable = response)
+                {
+                    if (!closeable.isSuccessful() || closeable.body() == null)
+                    {
+                        onError.accept("Market volume service returned HTTP " + closeable.code());
+                        return;
+                    }
+
+                    JsonObject root = new JsonParser().parse(closeable.body().string()).getAsJsonObject();
+                    JsonElement dataElement = root.get("data");
+                    if (dataElement == null || !dataElement.isJsonObject())
+                    {
+                        onError.accept("Market volume response had an unexpected format.");
+                        return;
+                    }
+
+                    Long timestamp = readLong(root, "timestamp");
+                    Map<Integer, MarketVolumeObservation> parsed = new LinkedHashMap<>();
+                    for (Map.Entry<String, JsonElement> entry : dataElement.getAsJsonObject().entrySet())
+                    {
+                        if (!entry.getValue().isJsonObject())
+                        {
+                            continue;
+                        }
+                        try
+                        {
+                            int itemId = Integer.parseInt(entry.getKey());
+                            JsonObject item = entry.getValue().getAsJsonObject();
+                            parsed.put(itemId, new MarketVolumeObservation(
+                                itemId,
+                                timestamp,
+                                readDecimal(item, "avgHighPrice"),
+                                readDecimal(item, "avgLowPrice"),
+                                readLong(item, "highPriceVolume"),
+                                readLong(item, "lowPriceVolume")
+                            ));
+                        }
+                        catch (RuntimeException parseError)
+                        {
+                            log.debug("Skipping malformed five-minute volume record for key {}", entry.getKey());
+                        }
+                    }
+
+                    onSuccess.accept(Collections.unmodifiableMap(parsed));
+                }
+                catch (RuntimeException parseError)
+                {
+                    log.debug("Could not parse OSRS five-minute volume response", parseError);
+                    onError.accept("Market volume response could not be understood.");
+                }
+            }
+        });
+    }
+
     public void fetchTimeseries(int itemId, String lookback,
                                 Consumer<java.util.List<MarketHistoryPoint>> onSuccess,
                                 Consumer<String> onError)
