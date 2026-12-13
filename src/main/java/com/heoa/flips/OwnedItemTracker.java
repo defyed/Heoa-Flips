@@ -36,6 +36,12 @@ public final class OwnedItemTracker
         }
     }
 
+    /** Cash physically in the player's inventory; excludes bank and equipment snapshots. */
+    public synchronized int getInventoryQuantity(int itemId)
+    {
+        return Math.max(0, inventory.getOrDefault(itemId, 0));
+    }
+
     public synchronized Map<Integer, Integer> getCombinedQuantities()
     {
         Map<Integer, Integer> combined = new HashMap<>();
