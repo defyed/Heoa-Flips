@@ -6,7 +6,7 @@ title Steezy Flips Test Launcher
 set "LOG_FILE=%~dp0heoa-launch.log"
 
 echo ==========================================
-echo        HEOA-FLIPS TEST LAUNCHER
+echo        STEEZY FLIPS TEST LAUNCHER
 echo ==========================================
 echo.
 echo Checking Java...
