@@ -260,7 +260,7 @@ public class HeoaFlipsPanel extends PluginPanel
             strategyRisk = risk;
             updateStrategyButtonSelection(riskButtons, risk);
         }
-        applyScannerFilter();
+        SwingUtilities.invokeLater(this::applyScannerFilter);
     }
 
     public long getProfitTimeframeMillis()
