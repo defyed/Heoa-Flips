@@ -89,7 +89,7 @@ public class HeoaFlipsPanel extends PluginPanel
         JPanel scannerHeader = new JPanel();
         scannerHeader.setLayout(new BoxLayout(scannerHeader, BoxLayout.Y_AXIS));
         scannerHeader.add(scannerStatus);
-        itemSearch.setToolTipText("Search item names or item IDs in current fresh market observations.");
+        itemSearch.setToolTipText("Search the full loaded item catalogue by name or exact item ID.");
         itemSearch.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         itemSearch.getDocument().addDocumentListener(new DocumentListener()
         {
@@ -145,6 +145,7 @@ public class HeoaFlipsPanel extends PluginPanel
             status.setText("Market data disabled");
             scannerStatus.setText("Scanner paused");
             latestOpportunities = Collections.emptyList();
+            latestObservations = Collections.emptyMap();
             scannerRows.removeAll();
             scannerRows.add(new JLabel("Enable 'Market data' in Heoa-Flips settings."));
             scannerRows.revalidate();
