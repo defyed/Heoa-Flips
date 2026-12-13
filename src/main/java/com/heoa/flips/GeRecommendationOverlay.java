@@ -6,6 +6,9 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.runelite.api.Client;
 import net.runelite.api.VarPlayer;
@@ -28,11 +31,16 @@ final class GeRecommendationOverlay extends Overlay
 
     private final Client client;
     private final Supplier<QuickSetTrade> tradeSupplier;
+    private final Supplier<String> inputFieldSupplier;
+    private final Supplier<Boolean> quantityPastedSupplier;
 
-    GeRecommendationOverlay(Client client, Supplier<QuickSetTrade> tradeSupplier)
+    GeRecommendationOverlay(Client client, Supplier<QuickSetTrade> tradeSupplier,
+                            Supplier<String> inputFieldSupplier, Supplier<Boolean> quantityPastedSupplier)
     {
         this.client = client;
         this.tradeSupplier = tradeSupplier;
+        this.inputFieldSupplier = inputFieldSupplier;
+        this.quantityPastedSupplier = quantityPastedSupplier;
         setPosition(OverlayPosition.DYNAMIC);
         setLayer(OverlayLayer.ABOVE_WIDGETS);
         setPriority(PRIORITY_HIGH);
@@ -96,6 +104,56 @@ final class GeRecommendationOverlay extends Overlay
             g.dispose();
         }
         return null;
+    }
+
+    private Widget findQuantityEditWidget(Widget root)
+    {
+        if (root == null || root.isHidden())
+        {
+            return null;
+        }
+        ArrayDeque<Widget> pending = new ArrayDeque<>();
+        Set<Integer> visited = new HashSet<>();
+        pending.add(root);
+        Widget fallback = null;
+        while (!pending.isEmpty())
+        {
+            Widget current = pending.removeFirst();
+            if (current == null || !visited.add(current.getId()))
+            {
+                continue;
+            }
+            String name = current.getName() == null ? "" : current.getName().toLowerCase(java.util.Locale.ROOT);
+            String text = current.getText() == null ? "" : current.getText().toLowerCase(java.util.Locale.ROOT);
+            boolean quantityLabel = name.contains("quantity") || name.contains("amount")
+                || text.contains("quantity") || text.contains("amount");
+            String[] actions = current.getActions();
+            if (quantityLabel && actions != null && actions.length > 0)
+            {
+                return current;
+            }
+            if (quantityLabel && fallback == null)
+            {
+                fallback = current;
+            }
+            Widget[] staticChildren = current.getStaticChildren();
+            if (staticChildren != null)
+            {
+                for (Widget child : staticChildren)
+                {
+                    if (child != null) pending.addLast(child);
+                }
+            }
+            Widget[] dynamicChildren = current.getDynamicChildren();
+            if (dynamicChildren != null)
+            {
+                for (Widget child : dynamicChildren)
+                {
+                    if (child != null) pending.addLast(child);
+                }
+            }
+        }
+        return fallback;
     }
 
     private void drawStepHighlight(Graphics2D g, Rectangle bounds, String label)
@@ -196,19 +254,27 @@ final class GeRecommendationOverlay extends Overlay
             g.drawRoundRect(itemBounds.x - 5, itemBounds.y - 4,
                 itemBounds.width + 10, itemBounds.height + 8, 10, 10);
 
-            if (marketPrice != null && !marketPrice.isHidden())
+            String activeInput = inputFieldSupplier.get();
+            boolean quantityPasted = Boolean.TRUE.equals(quantityPastedSupplier.get());
+            if ((activeInput == null || "NONE".equals(activeInput)) && quantityPasted
+                && marketPrice != null && !marketPrice.isHidden())
             {
                 Rectangle priceBounds = marketPrice.getBounds();
                 if (priceBounds != null && !priceBounds.isEmpty())
                 {
-                    g.setStroke(new BasicStroke(3f));
-                    g.setColor(new Color(YELLOW.getRed(), YELLOW.getGreen(), YELLOW.getBlue(), 65));
-                    g.fillRoundRect(priceBounds.x - 4, priceBounds.y - 3,
-                        priceBounds.width + 8, priceBounds.height + 6, 8, 8);
-                    g.setColor(YELLOW);
-                    g.drawRoundRect(priceBounds.x - 4, priceBounds.y - 3,
-                        priceBounds.width + 8, priceBounds.height + 6, 8, 8);
-                    drawStepBanner(g, priceBounds, "STEP 3 • CLICK PRICE (...) TO EDIT");
+                    drawStepHighlight(g, priceBounds, "STEP 4 • CLICK PRICE (...) TO EDIT");
+                }
+            }
+            else if ((activeInput == null || "NONE".equals(activeInput)) && !quantityPasted)
+            {
+                Widget quantityButton = findQuantityEditWidget(client.getWidget(InterfaceID.GeOffers.SETUP));
+                if (quantityButton != null && !quantityButton.isHidden())
+                {
+                    Rectangle quantityBounds = quantityButton.getBounds();
+                    if (quantityBounds != null && !quantityBounds.isEmpty())
+                    {
+                        drawStepHighlight(g, quantityBounds, "STEP 3 • CLICK QUANTITY (...) TO EDIT");
+                    }
                 }
             }
 
@@ -226,7 +292,11 @@ final class GeRecommendationOverlay extends Overlay
                     g.setStroke(new BasicStroke(3f));
                     g.drawRoundRect(inputBounds.x - 5, inputBounds.y - 4,
                         inputBounds.width + 10, inputBounds.height + 8, 9, 9);
-                    String prompt = "STEP 4 • PRESS E TO PASTE AI BUY PRICE";
+                    String prompt = "QUANTITY".equals(activeInput)
+                        ? "STEP 3 • PRESS E TO PASTE AI QUANTITY"
+                        : "PRICE".equals(activeInput)
+                            ? "STEP 4 • PRESS E TO PASTE AI BUY PRICE"
+                            : "OPEN THE GE QUANTITY OR PRICE INPUT";
                     g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
                     int promptWidth = g.getFontMetrics().stringWidth(prompt) + 12;
                     int px = Math.max(4, Math.min(inputBounds.x,
