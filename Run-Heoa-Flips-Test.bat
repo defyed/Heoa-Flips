@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
-title Heoa-Flips Test Launcher
+title Steezy Flips Test Launcher
 set "LOG_FILE=%~dp0heoa-launch.log"
 
 echo ==========================================
