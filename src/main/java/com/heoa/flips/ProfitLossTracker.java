@@ -112,6 +112,7 @@ public final class ProfitLossTracker
         long trackedCost = 0L;
         long trackedQuantity = 0L;
         boolean hasAnyPrice = false;
+        boolean allLotsPriced = true;
         for (Lot lot : openLots)
         {
             trackedCost = safeAdd(trackedCost, lot.totalCostGp);
@@ -124,9 +125,13 @@ public final class ProfitLossTracker
                 long tax = safeMultiply(MarketMath.calculateTax(price), lot.quantity);
                 unrealized = safeAdd(unrealized, Math.max(0L, gross - tax) - lot.totalCostGp);
             }
+            else
+            {
+                allLotsPriced = false;
+            }
         }
         return new Snapshot(realizedSince(cutoff), unrealized, trackedCost, trackedQuantity,
-            hasAnyPrice, lastUpdatedAtMillis);
+            hasAnyPrice && allLotsPriced, lastUpdatedAtMillis);
     }
 
     private long realizedSince(long cutoff)
