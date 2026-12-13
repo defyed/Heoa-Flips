@@ -3,6 +3,8 @@ package com.heoa.flips;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.Keybind;
+import java.awt.event.KeyEvent;
 
 @ConfigGroup("heoa-flips")
 public interface HeoaFlipsConfig extends Config
@@ -36,6 +38,16 @@ public interface HeoaFlipsConfig extends Config
     default String strategyRisk()
     {
         return "Medium";
+    }
+
+    @ConfigItem(
+        keyName = "quickEntryHotkey",
+        name = "Paste suggested GE price",
+        description = "Pastes the selected recommendation's buy price into the active GE numeric input. Default: E."
+    )
+    default Keybind quickEntryHotkey()
+    {
+        return new Keybind(KeyEvent.VK_E, 0);
     }
 
 }
