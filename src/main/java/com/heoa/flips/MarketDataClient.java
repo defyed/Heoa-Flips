@@ -62,7 +62,7 @@ public class MarketDataClient
                         return;
                     }
 
-                    JsonObject root = JsonParser.parseString(closeable.body().string()).getAsJsonObject();
+                    JsonObject root = new JsonParser().parse(closeable.body().string()).getAsJsonObject();
                     JsonObject data = root.has("data") && root.get("data").isJsonObject()
                         ? root.getAsJsonObject("data") : root;
 
@@ -133,7 +133,7 @@ public class MarketDataClient
                         return;
                     }
 
-                    JsonElement root = JsonParser.parseString(closeable.body().string());
+                    JsonElement root = new JsonParser().parse(closeable.body().string());
                     JsonElement rows = root.isJsonObject() && root.getAsJsonObject().has("data")
                         ? root.getAsJsonObject().get("data") : root;
 
