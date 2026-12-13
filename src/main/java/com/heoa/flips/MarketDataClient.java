@@ -23,7 +23,7 @@ public class MarketDataClient
 {
     private static final Logger log = LoggerFactory.getLogger(MarketDataClient.class);
     private static final String API_ROOT = "https://prices.runescape.wiki/api/v2/osrs";
-    private static final String USER_AGENT = "Heoa-Flips/0.1.0 (RuneLite market research companion)";
+    private static final String USER_AGENT = "Steezy-Flips/0.2.0 (RuneLite market research companion)";
     private final OkHttpClient httpClient;
 
     @Inject
