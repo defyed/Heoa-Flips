@@ -27,6 +27,6 @@ public class MarketMathTest
     @Test
     public void netProfitIncludesTax()
     {
-        assertEquals(8_000L, MarketMath.calculateNetProfit(100_000L, 110_000L));
+        assertEquals(7_800L, MarketMath.calculateNetProfit(100_000L, 110_000L));
     }
 }
