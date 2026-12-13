@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.awt.event.KeyEvent;
 import javax.inject.Inject;
 import net.runelite.api.Client;
+import net.runelite.api.ScriptID;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.InventoryID;
@@ -36,6 +37,7 @@ import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.api.events.GrandExchangeOfferChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.ScriptPostFired;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.input.KeyListener;
 import net.runelite.client.input.KeyManager;
@@ -434,6 +436,43 @@ public class HeoaFlipsPlugin extends Plugin
         }
         refreshActiveOfferReviews();
         refreshCapitalSnapshot();
+    }
+
+    /**
+     * When the GE item-search interface is built, seed its result list with the
+     * currently selected Steezy recommendation. This gives the player a single
+     * obvious item to click instead of requiring a manual name search.
+     *
+     * The client still requires the player to click the result and confirm any offer.
+     */
+    @Subscribe
+    public void onScriptPostFired(ScriptPostFired event)
+    {
+        if (event == null || event.getScriptId() != ScriptID.GE_ITEM_SEARCH)
+        {
+            return;
+        }
+
+        QuickSetTrade trade = activeQuickSetTrade;
+        if (trade == null || client.getGameState() != GameState.LOGGED_IN)
+        {
+            return;
+        }
+
+        long now = System.currentTimeMillis() / 1000L;
+        if (trade.getObservedAtEpochSeconds() <= 0L
+            || now < trade.getObservedAtEpochSeconds()
+            || now - trade.getObservedAtEpochSeconds() > 180L
+            || trade.getItemId() <= 0 || trade.getItemId() > 65535)
+        {
+            return;
+        }
+
+        // The GE search result API accepts item IDs as shorts (unsigned IDs are
+        // represented by their low 16 bits, matching the client protocol).
+        client.setGeSearchResultIndex(0);
+        client.setGeSearchResultIds(new short[] {(short) trade.getItemId()});
+        client.setGeSearchResultCount(1);
     }
 
     @Subscribe
