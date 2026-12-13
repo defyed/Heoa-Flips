@@ -2,6 +2,9 @@ package com.heoa.flips;
 
 public final class MarketObservation
 {
+    /** Public observations normally refresh about once per minute; allow a cautious 3-minute window. */
+    public static final long FRESHNESS_LIMIT_SECONDS = 180L;
+
     private final int itemId;
     private final Long instantBuyPrice;
     private final Long instantBuyTime;
@@ -26,11 +29,30 @@ public final class MarketObservation
 
     public long getBuyAgeSeconds(long nowEpochSeconds)
     {
-        return instantBuyTime == null ? Long.MAX_VALUE : Math.max(0L, nowEpochSeconds - instantBuyTime);
+        return ageSeconds(instantBuyTime, nowEpochSeconds);
     }
 
     public long getSellAgeSeconds(long nowEpochSeconds)
     {
-        return instantSellTime == null ? Long.MAX_VALUE : Math.max(0L, nowEpochSeconds - instantSellTime);
+        return ageSeconds(instantSellTime, nowEpochSeconds);
+    }
+
+    public boolean isBuyFresh(long nowEpochSeconds)
+    {
+        return instantBuyPrice != null && getBuyAgeSeconds(nowEpochSeconds) <= FRESHNESS_LIMIT_SECONDS;
+    }
+
+    public boolean isSellFresh(long nowEpochSeconds)
+    {
+        return instantSellPrice != null && getSellAgeSeconds(nowEpochSeconds) <= FRESHNESS_LIMIT_SECONDS;
+    }
+
+    private static long ageSeconds(Long timestamp, long nowEpochSeconds)
+    {
+        if (timestamp == null || timestamp < 0L || timestamp > nowEpochSeconds)
+        {
+            return Long.MAX_VALUE;
+        }
+        return nowEpochSeconds - timestamp;
     }
 }
