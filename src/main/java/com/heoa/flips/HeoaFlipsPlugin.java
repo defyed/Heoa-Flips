@@ -2,6 +2,8 @@ package com.heoa.flips;
 
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -80,6 +82,7 @@ public class HeoaFlipsPlugin extends Plugin
     private long lastOfferUiUpdateMillis;
     private long lastOwnedUiUpdateMillis;
     private boolean ownedContainersSeeded;
+    private String loadedLedgerAccount;
 
     @Provides
     HeoaFlipsConfig provideConfig(ConfigManager configManager)
@@ -148,6 +151,8 @@ public class HeoaFlipsPlugin extends Plugin
     protected void shutDown()
     {
         stopScheduler();
+        saveLedger();
+        loadedLedgerAccount = null;
         fillTracker.clear();
         profitLossTracker.clear();
         activityAnalyzer.clear();
@@ -188,6 +193,7 @@ public class HeoaFlipsPlugin extends Plugin
     @Subscribe
     public void onGrandExchangeOfferChanged(GrandExchangeOfferChanged event)
     {
+        ensureLedgerLoaded();
         if (event == null || event.getOffer() == null)
         {
             return;
@@ -203,6 +209,7 @@ public class HeoaFlipsPlugin extends Plugin
         if (fill != null)
         {
             profitLossTracker.record(fill);
+            saveLedger();
             refreshProfitLoss();
             recentFills.addLast(fill);
             while (recentFills.size() > MAX_SESSION_FILLS)
@@ -220,6 +227,7 @@ public class HeoaFlipsPlugin extends Plugin
     @Subscribe
     public void onGameTick(GameTick event)
     {
+        ensureLedgerLoaded();
         if (!ownedContainersSeeded && client.getGameState() == GameState.LOGGED_IN)
         {
             seedOwnedContainers();
@@ -332,6 +340,10 @@ public class HeoaFlipsPlugin extends Plugin
     {
         if (event != null && event.getGameState() == GameState.LOGIN_SCREEN)
         {
+            saveLedger();
+            loadedLedgerAccount = null;
+            profitLossTracker.clear();
+            ignoredRiskItems.clear();
             ownedItemTracker.clear();
             ownedContainersSeeded = false;
             refreshOwnedItemReviews();
@@ -358,6 +370,63 @@ public class HeoaFlipsPlugin extends Plugin
         ownedItemTracker.update(kind, quantities, System.currentTimeMillis());
     }
 
+
+
+    private void ensureLedgerLoaded()
+    {
+        if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null)
+        {
+            return;
+        }
+        String account = client.getLocalPlayer().getName();
+        if (account == null || account.trim().isEmpty() || account.equals(loadedLedgerAccount))
+        {
+            return;
+        }
+        saveLedger();
+        profitLossTracker.clear();
+        String safeAccount = account.toLowerCase(java.util.Locale.ROOT)
+            .replaceAll("[^a-z0-9_-]", "_");
+        File ledger = new File(new File(System.getProperty("user.home"), ".runelite/heoa-flips"),
+            "ledger_" + safeAccount + ".properties");
+        try
+        {
+            if (ledger.isFile())
+            {
+                boolean loaded = profitLossTracker.loadFrom(ledger);
+                if (!loaded)
+                {
+                    System.err.println("Heoa-Flips: local ledger was invalid; starting a clean ledger for this account.");
+                }
+            }
+        }
+        catch (IOException ex)
+        {
+            System.err.println("Heoa-Flips: could not read local ledger: " + ex.getMessage());
+        }
+        loadedLedgerAccount = account;
+        refreshProfitLoss();
+    }
+
+    private void saveLedger()
+    {
+        if (loadedLedgerAccount == null || loadedLedgerAccount.trim().isEmpty())
+        {
+            return;
+        }
+        String safeAccount = loadedLedgerAccount.toLowerCase(java.util.Locale.ROOT)
+            .replaceAll("[^a-z0-9_-]", "_");
+        File ledger = new File(new File(System.getProperty("user.home"), ".runelite/heoa-flips"),
+            "ledger_" + safeAccount + ".properties");
+        try
+        {
+            profitLossTracker.saveTo(ledger);
+        }
+        catch (IOException ex)
+        {
+            System.err.println("Heoa-Flips: could not save local ledger: " + ex.getMessage());
+        }
+    }
 
     private void refreshProfitLoss()
     {
