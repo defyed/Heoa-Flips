@@ -39,12 +39,14 @@ public final class MarketObservation
 
     public boolean isBuyFresh(long nowEpochSeconds)
     {
-        return instantBuyPrice != null && getBuyAgeSeconds(nowEpochSeconds) <= FRESHNESS_LIMIT_SECONDS;
+        return instantBuyPrice != null && instantBuyPrice > 0L
+            && getBuyAgeSeconds(nowEpochSeconds) <= FRESHNESS_LIMIT_SECONDS;
     }
 
     public boolean isSellFresh(long nowEpochSeconds)
     {
-        return instantSellPrice != null && getSellAgeSeconds(nowEpochSeconds) <= FRESHNESS_LIMIT_SECONDS;
+        return instantSellPrice != null && instantSellPrice > 0L
+            && getSellAgeSeconds(nowEpochSeconds) <= FRESHNESS_LIMIT_SECONDS;
     }
 
     private static long ageSeconds(Long timestamp, long nowEpochSeconds)
