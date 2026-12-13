@@ -41,7 +41,7 @@ public final class PositionRiskAdvisor
             alerts.add(new Alert(position.getItemId(), position.getQuantity(),
                 position.getTotalCostGp(), estimatedNet, loss, lossPercent));
         }
-        alerts.sort((a, b) -> Long.compare(b.lossGp, a.lossGp));
+        alerts.sort((a, b) -> Long.compare(b.estimatedLossGp, a.estimatedLossGp));
         return alerts;
     }
 
