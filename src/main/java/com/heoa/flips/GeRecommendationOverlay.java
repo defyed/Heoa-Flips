@@ -7,17 +7,9 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.util.function.Supplier;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.regex.Pattern;
-import net.runelite.api.InventoryID;
-import net.runelite.api.Item;
-import net.runelite.api.ItemContainer;
 import net.runelite.api.Client;
 import net.runelite.api.VarPlayer;
-import net.runelite.api.Varbits;
 import net.runelite.api.gameval.InterfaceID;
-import net.runelite.api.widgets.ComponentID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
@@ -32,7 +24,6 @@ final class GeRecommendationOverlay extends Overlay
     private static final Color YELLOW = new Color(255, 214, 0);
     private static final Color PANEL = new Color(28, 24, 8, 235);
     private static final Color TEXT = new Color(255, 246, 190);
-    private static final Color VALID_GREEN = new Color(35, 220, 95);
     private static final Color INVALID_RED = new Color(245, 55, 55);
 
     private final Client client;
@@ -78,9 +69,8 @@ final class GeRecommendationOverlay extends Overlay
             return null;
         }
 
-        int side = client.getVarbitValue(Varbits.GE_OFFER_CREATION_TYPE);
-        long suggestedPrice = side == 1 ? trade.getSellPrice() : trade.getBuyPrice();
-        String action = side == 1 ? "SELL" : "BUY";
+        String action = "OFFER";
+        long suggestedPrice = trade.getBuyPrice();
         Rectangle itemBounds = itemDescription.getBounds();
         if (itemBounds == null || itemBounds.isEmpty())
         {
@@ -96,12 +86,9 @@ final class GeRecommendationOverlay extends Overlay
         }
 
         Widget confirmButton = client.getWidget(InterfaceID.GeOffers.SETUP_CONFIRM);
-        long expectedQuantity = side == 1
-            ? Math.min(trade.getBuyQuantity(), getInventoryQuantity(trade.getItemId()))
-            : trade.getBuyQuantity();
-        boolean exactMatch = side >= 0 && side <= 1 && expectedQuantity > 0L
-            && isConfirmReady(root, itemDescription, confirmButton, trade,
-                suggestedPrice, expectedQuantity);
+        // Keep the confirmation indicator red until the exact live GE price
+        // and quantity widgets have been verified for the current client build.
+        boolean exactMatch = false;
 
         Graphics2D g = (Graphics2D) graphics.create();
         try
@@ -125,20 +112,7 @@ final class GeRecommendationOverlay extends Overlay
                 }
             }
 
-            Widget chatboxTitle = client.getWidget(ComponentID.CHATBOX_TITLE);
-            Widget chatboxInput = client.getWidget(ComponentID.CHATBOX_FULL_INPUT);
-            if (chatboxTitle != null && chatboxInput != null
-                && "Set a price for each item:".equals(chatboxTitle.getText())
-                && !chatboxInput.isHidden())
-            {
-                Rectangle inputBounds = chatboxInput.getBounds();
-                if (inputBounds != null && !inputBounds.isEmpty())
-                {
-                    g.setStroke(new BasicStroke(3f));
-                    g.drawRoundRect(inputBounds.x - 5, inputBounds.y - 4,
-                        inputBounds.width + 10, inputBounds.height + 8, 8, 8);
-                }
-            }
+
 
             if (confirmButton != null && !confirmButton.isHidden())
             {
@@ -155,7 +129,7 @@ final class GeRecommendationOverlay extends Overlay
                     g.drawRoundRect(confirmBounds.x - 4, confirmBounds.y - 4,
                         confirmBounds.width + 8, confirmBounds.height + 8, 9, 9);
                     g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
-                    String status = exactMatch ? "STEEZY MATCH" : "NOT VERIFIED";
+                    String status = exactMatch ? "STEEZY MATCH" : "MANUAL CHECK";
                     int statusWidth = g.getFontMetrics().stringWidth(status) + 12;
                     int sx = Math.max(4, Math.min(confirmBounds.x, client.getCanvasWidth() - statusWidth - 4));
                     int sy = Math.max(4, confirmBounds.y - 22);
@@ -166,8 +140,8 @@ final class GeRecommendationOverlay extends Overlay
                 }
             }
 
-            String banner = "STEEZY " + action + "  •  " + trade.getItemName()
-                + "  •  " + String.format("%,d", suggestedPrice) + " GP  •  Press E";
+            String banner = "STEEZY RECOMMENDATION  •  " + trade.getItemName()
+                + "  •  BUY " + String.format("%,d", suggestedPrice) + " GP";
             g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
             int width = g.getFontMetrics().stringWidth(banner) + 20;
             int x = Math.max(4, Math.min(itemBounds.x, client.getCanvasWidth() - width - 4));
@@ -187,77 +161,4 @@ final class GeRecommendationOverlay extends Overlay
         return null;
     }
 
-    /**
-     * Conservative confirmation check: GREEN is shown only when the visible GE
-     * setup tree exposes the exact selected item, price and quantity. If any
-     * field cannot be read unambiguously, the button remains RED.
-     */
-    private boolean isConfirmReady(Widget root, Widget itemDescription, Widget confirmButton,
-                                   QuickSetTrade trade, long expectedPrice, long expectedQuantity)
-    {
-        if (confirmButton == null || confirmButton.isHidden()
-            || confirmButton.getBounds() == null || confirmButton.getBounds().isEmpty()
-            || itemDescription.getText() == null
-            || !itemDescription.getText().toLowerCase(java.util.Locale.ROOT)
-                .contains(trade.getItemName().toLowerCase(java.util.Locale.ROOT)))
-        {
-            return false;
-        }
-
-        List<String> visibleText = new ArrayList<>();
-        collectVisibleText(root, visibleText, 0);
-        String combined = String.join(" ", visibleText).replace(",", "").replace(" ", "");
-        return containsExactNumber(combined, expectedPrice)
-            && containsExactNumber(combined, expectedQuantity);
-    }
-
-    private void collectVisibleText(Widget widget, List<String> output, int depth)
-    {
-        if (widget == null || widget.isHidden() || depth > 12)
-        {
-            return;
-        }
-        String text = widget.getText();
-        if (text != null && !text.trim().isEmpty())
-        {
-            output.add(text);
-        }
-        Widget[] children = widget.getChildren();
-        if (children != null)
-        {
-            for (Widget child : children)
-            {
-                collectVisibleText(child, output, depth + 1);
-            }
-        }
-    }
-
-    private boolean containsExactNumber(String text, long value)
-    {
-        if (value <= 0L)
-        {
-            return false;
-        }
-        String digits = Long.toString(value);
-        return Pattern.compile("(?<![0-9])" + Pattern.quote(digits) + "(?![0-9])")
-            .matcher(text).find();
-    }
-
-    private long getInventoryQuantity(int itemId)
-    {
-        ItemContainer inventory = client.getItemContainer(InventoryID.INVENTORY);
-        if (inventory == null || inventory.getItems() == null)
-        {
-            return 0L;
-        }
-        long quantity = 0L;
-        for (Item item : inventory.getItems())
-        {
-            if (item != null && item.getId() == itemId && item.getQuantity() > 0)
-            {
-                quantity += item.getQuantity();
-            }
-        }
-        return quantity;
-    }
 }
