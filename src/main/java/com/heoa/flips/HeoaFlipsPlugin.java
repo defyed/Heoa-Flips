@@ -491,13 +491,13 @@ public class HeoaFlipsPlugin extends Plugin
                 boolean loaded = profitLossTracker.loadFrom(ledger);
                 if (!loaded)
                 {
-                    System.err.println("Heoa-Flips: local ledger was invalid; starting a clean ledger for this account.");
+                    System.err.println("Steezy Flips: local ledger was invalid; starting a clean ledger for this account.");
                 }
             }
         }
         catch (IOException ex)
         {
-            System.err.println("Heoa-Flips: could not read local ledger: " + ex.getMessage());
+            System.err.println("Steezy Flips: could not read local ledger: " + ex.getMessage());
         }
         loadedLedgerAccount = account;
         saveLedger();
