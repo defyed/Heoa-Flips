@@ -15,10 +15,8 @@ import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.awt.event.KeyEvent;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.api.ScriptID;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.InventoryID;
@@ -27,11 +25,7 @@ import net.runelite.api.Item;
 import net.runelite.api.GameState;
 import net.runelite.api.GrandExchangeOffer;
 import net.runelite.api.GrandExchangeOfferState;
-import net.runelite.api.VarClientInt;
-import net.runelite.api.VarClientStr;
 import net.runelite.api.VarPlayer;
-import net.runelite.api.Varbits;
-import net.runelite.api.widgets.ComponentID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -39,8 +33,6 @@ import net.runelite.api.events.GrandExchangeOfferChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.client.config.ConfigManager;
-import net.runelite.client.input.KeyListener;
-import net.runelite.client.input.KeyManager;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.eventbus.Subscribe;
@@ -86,9 +78,6 @@ public class HeoaFlipsPlugin extends Plugin
     private ConfigManager configManager;
 
     @Inject
-    private KeyManager keyManager;
-
-    @Inject
     private ClientThread clientThread;
 
     private final GeFillTracker fillTracker = new GeFillTracker();
@@ -122,27 +111,6 @@ public class HeoaFlipsPlugin extends Plugin
     private final Map<Integer, String> activeOfferIdentities = new java.util.HashMap<>();
     private final Map<Integer, Long> activeOfferFirstSeenMillis = new java.util.HashMap<>();
 
-    private final KeyListener quickSetKeyListener = new KeyListener()
-    {
-        @Override public void keyTyped(java.awt.event.KeyEvent event) { }
-
-        @Override
-        public void keyPressed(java.awt.event.KeyEvent event)
-        {
-            if (event.getKeyCode() == KeyEvent.VK_ENTER || !config.enableQuickSet())
-            {
-                return;
-            }
-            net.runelite.client.config.Keybind keybind = config.quickSetKeybind();
-            if (keybind != null && keybind.matches(event))
-            {
-                clientThread.invokeLater(HeoaFlipsPlugin.this::applyQuickSet);
-            }
-        }
-
-        @Override public void keyReleased(java.awt.event.KeyEvent event) { }
-    };
-
     @Provides
     HeoaFlipsConfig provideConfig(ConfigManager configManager)
     {
@@ -152,7 +120,6 @@ public class HeoaFlipsPlugin extends Plugin
     @Override
     protected void startUp()
     {
-        keyManager.registerKeyListener(quickSetKeyListener);
         geRecommendationOverlay = new GeRecommendationOverlay(client, () -> activeQuickSetTrade);
         overlayManager.add(geRecommendationOverlay);
         fillTracker.clear();
@@ -234,7 +201,6 @@ public class HeoaFlipsPlugin extends Plugin
     @Override
     protected void shutDown()
     {
-        keyManager.unregisterKeyListener(quickSetKeyListener);
         if (geRecommendationOverlay != null)
         {
             overlayManager.remove(geRecommendationOverlay);
@@ -264,99 +230,6 @@ public class HeoaFlipsPlugin extends Plugin
         }
         panel = null;
         requestInFlight = false;
-    }
-
-    private void applyQuickSet()
-    {
-        HeoaFlipsPanel currentPanel = panel;
-        QuickSetTrade trade = activeQuickSetTrade;
-        if (currentPanel == null || trade == null || client.getGameState() != GameState.LOGGED_IN)
-        {
-            return;
-        }
-
-        long now = System.currentTimeMillis() / 1000L;
-        if (now < trade.getObservedAtEpochSeconds()
-            || now - trade.getObservedAtEpochSeconds() > 180L)
-        {
-            currentPanel.setSecondaryStatus("Quick-entry stopped: selected market recommendation is older than 3 minutes. Select a refreshed trade.");
-            return;
-        }
-
-        Widget titleWidget = client.getWidget(ComponentID.CHATBOX_TITLE);
-        Widget offerContainer = client.getWidget(ComponentID.GRAND_EXCHANGE_OFFER_CONTAINER);
-        if (titleWidget == null || offerContainer == null || offerContainer.isHidden())
-        {
-            return;
-        }
-
-        int inputType = client.getVarcIntValue(VarClientInt.INPUT_TYPE);
-        if (inputType != 7 && inputType != 30)
-        {
-            return;
-        }
-
-        int currentItemId = client.getVarpValue(VarPlayer.CURRENT_GE_ITEM);
-        if (currentItemId != trade.getItemId())
-        {
-            currentPanel.setSecondaryStatus("Quick-entry not used: the open GE item does not match the active Steezy recommendation.");
-            return;
-        }
-
-        String prompt = titleWidget.getText() == null ? "" : titleWidget.getText().trim();
-        long value;
-        if ("How many do you wish to buy?".equals(prompt))
-        {
-            value = trade.getBuyQuantity();
-        }
-        else if ("How many do you wish to sell?".equals(prompt))
-        {
-            value = Math.min(getInventoryQuantity(trade.getItemId()), trade.getBuyQuantity());
-            if (value <= 0L)
-            {
-                currentPanel.setSecondaryStatus("Quick-entry stopped: no matching items are currently in your inventory to sell.");
-                return;
-            }
-        }
-        else if ("Set a price for each item:".equals(prompt))
-        {
-            Widget offerTypeWidget = offerContainer.getChild(20);
-            String offerType = offerTypeWidget == null || offerTypeWidget.getText() == null
-                ? "" : offerTypeWidget.getText().trim();
-            int side = client.getVarbitValue(Varbits.GE_OFFER_CREATION_TYPE);
-            if (side == 0 && "Buy offer".equals(offerType))
-            {
-                value = trade.getBuyPrice();
-            }
-            else if (side == 1 && "Sell offer".equals(offerType))
-            {
-                value = trade.getSellPrice();
-            }
-            else
-            {
-                return;
-            }
-        }
-        else
-        {
-            return;
-        }
-
-        if (value <= 0L)
-        {
-            return;
-        }
-        Widget inputWidget = client.getWidget(ComponentID.CHATBOX_FULL_INPUT);
-        if (inputWidget == null)
-        {
-            return;
-        }
-
-        String numericValue = Long.toString(value);
-        inputWidget.setText(numericValue + "*");
-        client.setVarcStrValue(VarClientStr.INPUT_TEXT, numericValue);
-        currentPanel.setSecondaryStatus("Entered " + String.format("%,d", value)
-            + " for " + trade.getItemName() + ". Review it carefully, then confirm the offer yourself.");
     }
 
     private long getInventoryQuantity(int itemId)
@@ -436,43 +309,6 @@ public class HeoaFlipsPlugin extends Plugin
         }
         refreshActiveOfferReviews();
         refreshCapitalSnapshot();
-    }
-
-    /**
-     * When the GE item-search interface is built, seed its result list with the
-     * currently selected Steezy recommendation. This gives the player a single
-     * obvious item to click instead of requiring a manual name search.
-     *
-     * The client still requires the player to click the result and confirm any offer.
-     */
-    @Subscribe
-    public void onScriptPostFired(ScriptPostFired event)
-    {
-        if (event == null || event.getScriptId() != ScriptID.GE_ITEM_SEARCH)
-        {
-            return;
-        }
-
-        QuickSetTrade trade = activeQuickSetTrade;
-        if (trade == null || client.getGameState() != GameState.LOGGED_IN)
-        {
-            return;
-        }
-
-        long now = System.currentTimeMillis() / 1000L;
-        if (trade.getObservedAtEpochSeconds() <= 0L
-            || now < trade.getObservedAtEpochSeconds()
-            || now - trade.getObservedAtEpochSeconds() > 180L
-            || trade.getItemId() <= 0 || trade.getItemId() > 65535)
-        {
-            return;
-        }
-
-        // The GE search result API accepts item IDs as shorts (unsigned IDs are
-        // represented by their low 16 bits, matching the client protocol).
-        client.setGeSearchResultIndex(0);
-        client.setGeSearchResultIds(new short[] {(short) trade.getItemId()});
-        client.setGeSearchResultCount(1);
     }
 
     @Subscribe
