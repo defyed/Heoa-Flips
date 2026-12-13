@@ -30,6 +30,7 @@ public class ProfitLossTrackerTest
             4, 4800, 1200, 2000L));
         ProfitLossTracker.Snapshot snapshot = tracker.snapshot(3000L, 60000L, 0, 1200L);
         assertEquals(704L, snapshot.getRealizedNetGp());
+        assertEquals(1, snapshot.getRealizedFillCount());
         assertEquals(6L, snapshot.getTrackedQuantity());
     }
 
@@ -102,6 +103,7 @@ public class ProfitLossTrackerTest
         assertTrue(restored.loadFrom(file));
         ProfitLossTracker.Snapshot snapshot = restored.snapshot(3000L, 60000L, 0, 1200L);
         assertEquals(704L, snapshot.getRealizedNetGp());
+        assertEquals(1, snapshot.getRealizedFillCount());
         assertEquals(6L, snapshot.getTrackedQuantity());
         assertEquals(6000L, snapshot.getTrackedCostGp());
     }
