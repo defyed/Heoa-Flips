@@ -32,6 +32,7 @@ Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated
 - The market client also retrieves the market-wide five-minute aggregate feed in one request per refresh cycle; repeated observations for the same five-minute bucket are deduplicated.
 - A conservative local activity detector compares each item's newest five-minute volume bucket with its prior observed buckets and flags unusually heavy sell-side activity, buy-side activity, or balanced unusual volume. It waits for a baseline and does not claim that volume alone predicts price direction.
 - Active GE offers are reviewed from the RuneLite client on game ticks, with the display refreshed about once per second. Reviews compare the player's offer price with fresh completed-trade references and warn about stale data, unusually high/low prices, and sell pressure. They never change an offer.
+- A bankroll planner lets the player set available GP, choose 4/6/8 GE slots, and select low/balanced/aggressive sizing. It caps each suggested slot allocation, respects the published four-hour item buy limit, and reserves at least 20% of the bankroll. It does not know the player's remaining buy-limit allowance or live GE queue position.
 - Inventory and equipped items are tracked locally; bank contents are added when RuneLite reports the bank container. The panel estimates potential liquidation value after GE tax only when the sell-side reference is fresh. A bank snapshot is labelled with its age.
 - No account identifier or offer history is uploaded; fill records are currently kept in memory and cleared when the plugin stops.
 
@@ -56,7 +57,7 @@ This is an early development build. It has not yet been tested inside the user's
 6. Recurring weekday/time-window analysis using local time.
 7. Recovery confirmation and downside-risk scoring.
 8. Flip ranking based on expected net return, liquidity, capital efficiency, and risk.
-9. Bankroll tiers, custom bankroll, GE-slot planning, and concentration limits.
+9. Expand the bankroll planner with liquidity-aware position sizing, remaining buy-limit tracking where available, and cross-slot concentration controls.
 10. Paper trading and prediction scorecards.
 
 ## Market data
