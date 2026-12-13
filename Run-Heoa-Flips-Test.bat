@@ -13,7 +13,7 @@ if errorlevel 1 (
 
 echo Starting the official RuneLite client with the Heoa-Flips test plugin...
 echo This is a local development test build. It is not a Plugin Hub release.
-java -ea -jar "%~dp0heoa-flips-test.jar" --developer-mode --debug
+java -ea -jar "%~dp0heoa-flips-test.jar" --developer-mode --debug --profile=heoa-test
 
 if errorlevel 1 (
   echo.
