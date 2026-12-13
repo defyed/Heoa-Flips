@@ -17,8 +17,9 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import net.runelite.client.ui.PluginPanel;
 
-public class HeoaFlipsPanel extends JPanel
+public class HeoaFlipsPanel extends PluginPanel
 {
     private static final DateTimeFormatter TIME_FORMAT =
         DateTimeFormatter.ofPattern("h:mm:ss a").withZone(ZoneId.systemDefault());
