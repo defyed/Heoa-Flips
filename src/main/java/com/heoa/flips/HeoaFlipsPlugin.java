@@ -156,11 +156,13 @@ public class HeoaFlipsPlugin extends Plugin
         panel.setQuickSetAction(trade ->
         {
             activeQuickSetTrade = trade;
-            panel.setSecondaryStatus("Active recommendation: " + trade.getItemName()
-                + " • buy " + String.format("%,d", trade.getBuyPrice())
-                + " / sell " + String.format("%,d", trade.getSellPrice())
-                + " • quantity " + String.format("%,d", trade.getBuyQuantity())
-                + ". Open this item manually in the GE and compare the displayed values before placing any offer.");
+            if (trade != null)
+            {
+                panel.setSecondaryStatus("Current recommendation: " + trade.getItemName()
+                    + " • buy " + String.format("%,d", trade.getBuyPrice())
+                    + " • quantity " + String.format("%,d", trade.getBuyQuantity())
+                    + ". GE guide appears only when this item's offer setup is open. Enter and confirm manually.");
+            }
         });
         panel.setHistoryAction((itemId, lookback) -> marketDataClient.fetchTimeseries(itemId, lookback,
             points ->
@@ -276,6 +278,11 @@ public class HeoaFlipsPlugin extends Plugin
             if (fill.getSide() == GeFillTracker.Side.BUY)
             {
                 buyLimitTracker.record(fill.getItemId(), fill.getQuantity(), fill.getObservedAtEpochMillis());
+                HeoaFlipsPanel currentPanel = panel;
+                if (currentPanel != null)
+                {
+                    currentPanel.advanceRecommendationAfterBuyFill(fill.getItemId());
+                }
             }
             saveLedger();
             refreshProfitLoss();
