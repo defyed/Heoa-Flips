@@ -124,7 +124,7 @@ public final class GeFillTracker
         private final long averagePrice;
         private final long observedAtEpochMillis;
 
-        private FillDelta(int slot, int itemId, Side side, int quantity,
+        FillDelta(int slot, int itemId, Side side, int quantity,
                           long totalGp, long averagePrice, long observedAtEpochMillis)
         {
             this.slot = slot;
