@@ -70,6 +70,7 @@ public class HeoaFlipsPlugin extends Plugin
     private final GeFillTracker fillTracker = new GeFillTracker();
     private final ProfitLossTracker profitLossTracker = new ProfitLossTracker();
     private final MarketActivityAnalyzer activityAnalyzer = new MarketActivityAnalyzer();
+    private final MarketTrendAnalyzer trendAnalyzer = new MarketTrendAnalyzer();
     private final OwnedItemTracker ownedItemTracker = new OwnedItemTracker();
     private final Deque<GeFillTracker.FillDelta> recentFills = new ArrayDeque<>();
     private final Set<Integer> ignoredRiskItems = new HashSet<>();
@@ -80,6 +81,7 @@ public class HeoaFlipsPlugin extends Plugin
     private volatile Map<Integer, ItemMetadata> metadata = Collections.emptyMap();
     private volatile Map<Integer, MarketObservation> observations = Collections.emptyMap();
     private volatile Map<Integer, MarketActivityAnalyzer.Signal> activitySignals = Collections.emptyMap();
+    private volatile Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> trendSignals = Collections.emptyMap();
     private volatile boolean mappingLoaded;
     private volatile boolean requestInFlight;
     private long lastOfferUiUpdateMillis;
@@ -99,6 +101,8 @@ public class HeoaFlipsPlugin extends Plugin
         fillTracker.clear();
         profitLossTracker.clear();
         activityAnalyzer.clear();
+        trendAnalyzer.clear();
+        trendSignals = Collections.emptyMap();
         ownedItemTracker.clear();
         ownedContainersSeeded = false;
         recentFills.clear();
@@ -165,6 +169,8 @@ public class HeoaFlipsPlugin extends Plugin
         fillTracker.clear();
         profitLossTracker.clear();
         activityAnalyzer.clear();
+        trendAnalyzer.clear();
+        trendSignals = Collections.emptyMap();
         ownedItemTracker.clear();
         ownedContainersSeeded = false;
         recentFills.clear();
@@ -541,6 +547,31 @@ public class HeoaFlipsPlugin extends Plugin
             offer.getTotalQuantity(), offer.getQuantitySold(), offer.getSpent(), side, true);
     }
 
+    private void refreshTrendSignals()
+    {
+        Map<Integer, Map<String, MarketTrendAnalyzer.Signal>> updated = new java.util.HashMap<>();
+        for (Integer itemId : metadata.keySet())
+        {
+            updated.put(itemId, trendAnalyzer.getSignals(itemId));
+        }
+        trendSignals = Collections.unmodifiableMap(updated);
+    }
+
+    private void finishMarketRefresh(boolean partial)
+    {
+        requestInFlight = false;
+        if (panel != null && config.enableMarketData())
+        {
+            panel.showData(metadata, observations, activitySignals, trendSignals);
+            refreshOwnedItemReviews();
+            refreshProfitLoss();
+            if (partial)
+            {
+                panel.setSecondaryStatus("Some trend data could not refresh; using the last valid observations.");
+            }
+        }
+    }
+
     @Subscribe
     public void onConfigChanged(ConfigChanged event)
     {
@@ -560,8 +591,10 @@ public class HeoaFlipsPlugin extends Plugin
         {
             stopScheduler();
             activitySignals = Collections.emptyMap();
+            trendSignals = Collections.emptyMap();
             observations = Collections.emptyMap();
             activityAnalyzer.clear();
+            trendAnalyzer.clear();
             if (panel != null)
             {
                 panel.setDisabled();
@@ -655,32 +688,39 @@ public class HeoaFlipsPlugin extends Plugin
 
             marketDataClient.fetchFiveMinuteVolume(volumeResult ->
             {
-                if (config.enableMarketData())
+                if (!config.enableMarketData())
                 {
-                    Map<Integer, MarketActivityAnalyzer.Signal> updatedSignals = new java.util.HashMap<>();
-                    for (MarketVolumeObservation volume : volumeResult.values())
+                    requestInFlight = false;
+                    return;
+                }
+                Map<Integer, MarketActivityAnalyzer.Signal> updatedSignals = new java.util.HashMap<>();
+                for (MarketVolumeObservation volume : volumeResult.values())
+                {
+                    updatedSignals.put(volume.getItemId(), activityAnalyzer.observe(volume));
+                    trendAnalyzer.observeFiveMinute(volume);
+                }
+                activitySignals = Collections.unmodifiableMap(updatedSignals);
+
+                marketDataClient.fetchOneHourVolume(hourResult ->
+                {
+                    if (config.enableMarketData())
                     {
-                        updatedSignals.put(volume.getItemId(), activityAnalyzer.observe(volume));
+                        for (MarketVolumeObservation volume : hourResult.values())
+                        {
+                            trendAnalyzer.observeHourly(volume);
+                        }
+                        refreshTrendSignals();
                     }
-                    activitySignals = Collections.unmodifiableMap(updatedSignals);
-                }
-                requestInFlight = false;
-                if (panel != null && config.enableMarketData())
+                    finishMarketRefresh(false);
+                }, hourError ->
                 {
-                    panel.showData(metadata, observations, activitySignals);
-                    refreshOwnedItemReviews();
-                    refreshProfitLoss();
-                }
+                    refreshTrendSignals();
+                    finishMarketRefresh(true);
+                });
             }, volumeError ->
             {
-                requestInFlight = false;
-                if (panel != null && config.enableMarketData())
-                {
-                    panel.showData(metadata, observations, activitySignals);
-                    refreshOwnedItemReviews();
-                    refreshProfitLoss();
-                    panel.setSecondaryStatus("Volume feed unavailable; activity signals may be stale.");
-                }
+                refreshTrendSignals();
+                finishMarketRefresh(true);
             });
         }, error ->
         {
