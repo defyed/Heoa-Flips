@@ -85,7 +85,7 @@ public class HeoaFlipsPanel extends PluginPanel
         setLayout(new BorderLayout(6, 6));
         setBorder(BorderFactory.createEmptyBorder(7, 7, 7, 7));
         setPreferredSize(new Dimension(320, 650));
-        JLabel heading = new JLabel("HEOA-FLIPS");
+        JLabel heading = new JLabel("STEEZY FLIPS");
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 17f));
         output.setEditable(false);
         fillsOutput.setEditable(false);
