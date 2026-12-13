@@ -590,59 +590,75 @@ public class HeoaFlipsPanel extends PluginPanel
     private void renderOpportunities(List<Opportunity> opportunities)
     {
         scannerRows.removeAll();
-        if (opportunities.isEmpty())
+        List<Opportunity> ranked = new ArrayList<>();
+        for (Opportunity opportunity : opportunities)
         {
-            scannerRows.add(new JLabel("No items currently have two fresh price observations."));
-            scannerRows.add(Box.createVerticalStrut(6));
-            scannerRows.add(new JLabel("This is safer than displaying stale or incomplete estimates."));
+            MarketActivityAnalyzer.Signal signal = latestActivitySignals.get(opportunity.itemId);
+            if (StrategyAdvisor.isAllowed(opportunity.netPerItem, signal,
+                strategyTimeframe, strategyRisk))
+            {
+                ranked.add(opportunity);
+            }
+        }
+        ranked.sort((left, right) ->
+        {
+            double leftScore = StrategyAdvisor.score(left.netPerItem,
+                latestActivitySignals.get(left.itemId), strategyTimeframe);
+            double rightScore = StrategyAdvisor.score(right.netPerItem,
+                latestActivitySignals.get(right.itemId), strategyTimeframe);
+            return Double.compare(rightScore, leftScore);
+        });
+
+        if (ranked.isEmpty())
+        {
+            scannerRows.add(new JLabel("No trades currently match " + strategyRisk.toLowerCase()
+                + " risk for the " + strategyTimeframe + " window."));
+            scannerRows.add(new JLabel("Waiting for fresh prices and suitable activity."));
         }
         else
         {
-            int count = Math.min(MAX_SCANNER_ROWS, opportunities.size());
+            int count = Math.min(MAX_SCANNER_ROWS, ranked.size());
             for (int i = 0; i < count; i++)
             {
-                Opportunity opportunity = opportunities.get(i);
+                Opportunity opportunity = ranked.get(i);
+                MarketActivityAnalyzer.Signal activity = latestActivitySignals.get(opportunity.itemId);
                 JPanel card = new JPanel();
                 card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
                 card.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createEtchedBorder(),
-                    BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+                    BorderFactory.createEmptyBorder(5, 6, 5, 6)));
 
                 JLabel name = itemNameLabel(opportunity.itemId, opportunity.name);
-                name.setFont(name.getFont().deriveFont(Font.BOLD, 12f));
-                JLabel estimate = new JLabel("Est. net / item: " + formatSignedGp(opportunity.netPerItem));
-                estimate.setFont(estimate.getFont().deriveFont(Font.BOLD));
-                JLabel prices = new JLabel("<html>Buy ref: " + formatPrice(opportunity.buyPrice)
-                    + "<br>Sell ref: " + formatPrice(opportunity.sellPrice) + "</html>");
-                JLabel limit = new JLabel("4-hour buy limit: "
-                    + (opportunity.buyLimit == null ? "unknown" : String.format("%,d", opportunity.buyLimit))
-                    + " • data age: " + opportunity.ageSeconds + "s");
-                limit.setFont(limit.getFont().deriveFont(10f));
-                MarketActivityAnalyzer.Signal activity = latestActivitySignals.get(opportunity.itemId);
-                JLabel activityLabel = new JLabel("Activity: "
-                    + (activity == null ? "Building baseline" : activity.getDisplayLabel())
-                    + (activity != null && activity.getLevel() != MarketActivityAnalyzer.Level.INSUFFICIENT_DATA
-                        ? String.format(" (%.1fx usual)", activity.getVolumeRatio()) : ""));
-                activityLabel.setFont(activityLabel.getFont().deriveFont(10f));
-
+                name.setFont(name.getFont().deriveFont(Font.BOLD, 13f));
+                JLabel buy = new JLabel("BUY at: " + formatPrice(opportunity.buyPrice));
+                buy.setFont(buy.getFont().deriveFont(Font.BOLD, 12f));
+                JLabel profit = new JLabel("Expected net: " + formatSignedGp(opportunity.netPerItem)
+                    + " / item");
+                profit.setFont(profit.getFont().deriveFont(Font.BOLD, 12f));
                 card.add(name);
-                card.add(estimate);
-                card.add(prices);
-                card.add(limit);
-                card.add(activityLabel);
-                CapitalPlanner.Plan plan = CapitalPlanner.plan(bankrollGp, plannedSlots,
-                    plannedRisk, opportunity.buyPrice, opportunity.buyLimit);
-                card.add(new JLabel(plan.getQuantity() > 0
-                    ? "Suggested size: " + String.format("%,d", plan.getQuantity())
-                        + " items • " + String.format("%,d gp", plan.getCapitalGp())
-                        + " slot budget"
-                    : "Suggested size: 0 • bankroll/price/buy limit too restrictive"));
-                card.add(new JLabel("Planner reserves at least 20% of bankroll; size is a cap, not a fill forecast."));
+                card.add(buy);
+                card.add(profit);
+                card.add(new JLabel("Recent sell reference: " + formatPrice(opportunity.sellPrice)));
+                card.add(new JLabel("Target trade window: " + strategyTimeframe
+                    + " (not a guaranteed fill time)"));
+                card.add(new JLabel("Risk: " + strategyRisk + " • "
+                    + (activity == null ? "activity baseline building" : activity.getDisplayLabel())));
+                card.add(new JLabel("Market data age: " + opportunity.ageSeconds + "s"
+                    + (opportunity.buyLimit == null ? " • buy limit unknown"
+                        : " • 4h limit " + String.format("%,d", opportunity.buyLimit))));
+                JButton historyButton = new JButton("Price history");
+                historyButton.setMargin(new java.awt.Insets(2, 6, 2, 6));
+                historyButton.addActionListener(event -> historyAction.accept(opportunity.itemId, "7d"));
+                JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 1));
+                actions.add(historyButton);
+                card.add(actions);
                 card.setAlignmentX(LEFT_ALIGNMENT);
                 scannerRows.add(card);
                 scannerRows.add(Box.createVerticalStrut(5));
             }
         }
+        scannerStatus.setText(ranked.size() + " matches • " + strategyTimeframe
+            + " target • " + strategyRisk + " risk");
         scannerRows.revalidate();
         scannerRows.repaint();
     }
