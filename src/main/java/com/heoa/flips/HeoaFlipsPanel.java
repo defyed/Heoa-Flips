@@ -2,16 +2,22 @@ package com.heoa.flips;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -26,8 +32,11 @@ public class HeoaFlipsPanel extends PluginPanel
         DateTimeFormatter.ofPattern("h:mm:ss a").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter FILL_TIME_FORMAT =
         DateTimeFormatter.ofPattern("h:mm:ss a").withZone(ZoneId.systemDefault());
+    private static final int MAX_SCANNER_ROWS = 20;
 
     private final JLabel status = new JLabel("Market data is disabled. Enable it in Heoa-Flips settings.");
+    private final JLabel scannerStatus = new JLabel("Waiting for market data...");
+    private final JPanel scannerRows = new JPanel();
     private final JTextArea output = new JTextArea();
     private final JTextArea fillsOutput = new JTextArea();
     private final JButton refreshButton = new JButton("Refresh market data");
@@ -37,38 +46,67 @@ public class HeoaFlipsPanel extends PluginPanel
     {
         super(false);
         setLayout(new BorderLayout(8, 8));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        setPreferredSize(new Dimension(320, 600));
+        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        setPreferredSize(new Dimension(320, 650));
 
         JLabel heading = new JLabel("HEOA-FLIPS");
         heading.setFont(heading.getFont().deriveFont(Font.BOLD, 18f));
 
         output.setEditable(false);
-        output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        output.setText("Market observations will appear here.\n\n"
-            + "Prices are completed-trade observations, not live GE offers.\n"
-            + "A missing or old timestamp is not a usable quote.");
+        output.setLineWrap(true);
+        output.setWrapStyleWord(true);
+        output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
+        output.setText("Public market observations will appear here.\n"
+            + "These are completed-trade observations, not live GE offers.");
 
         fillsOutput.setEditable(false);
+        fillsOutput.setLineWrap(true);
+        fillsOutput.setWrapStyleWord(true);
         fillsOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
         fillsOutput.setText("No fills observed yet.\nThis journal records changes seen by this RuneLite client only.");
 
+        scannerRows.setLayout(new BoxLayout(scannerRows, BoxLayout.Y_AXIS));
+        scannerRows.setBorder(BorderFactory.createEmptyBorder(4, 2, 4, 2));
+        scannerRows.add(new JLabel("Enable market data to scan for opportunities."));
+
         refreshButton.addActionListener(event -> refreshAction.run());
 
-        JPanel top = new JPanel(new BorderLayout(4, 8));
+        JPanel top = new JPanel(new BorderLayout(4, 6));
         top.add(heading, BorderLayout.NORTH);
         top.add(status, BorderLayout.CENTER);
         top.add(refreshButton, BorderLayout.SOUTH);
 
+        JPanel scannerPanel = new JPanel(new BorderLayout(4, 4));
+        scannerPanel.setBorder(BorderFactory.createTitledBorder("MARKET SCANNER"));
+        scannerPanel.add(scannerStatus, BorderLayout.NORTH);
+        scannerPanel.add(scannerRows, BorderLayout.CENTER);
+
+        JScrollPane scannerScroll = new JScrollPane(scannerPanel);
+        scannerScroll.setBorder(null);
+        scannerScroll.setPreferredSize(new Dimension(300, 360));
+
         JScrollPane marketScroll = new JScrollPane(output);
         marketScroll.setBorder(BorderFactory.createTitledBorder("Public market feed"));
+        marketScroll.setPreferredSize(new Dimension(300, 170));
+
         JScrollPane fillsScroll = new JScrollPane(fillsOutput);
         fillsScroll.setBorder(BorderFactory.createTitledBorder("Your observed GE fills (this session)"));
-        fillsScroll.setPreferredSize(new Dimension(300, 155));
+        fillsScroll.setPreferredSize(new Dimension(300, 150));
+
+        JPanel content = new JPanel();
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
+        content.add(scannerScroll);
+        content.add(Box.createVerticalStrut(8));
+        content.add(marketScroll);
+        content.add(Box.createVerticalStrut(8));
+        content.add(fillsScroll);
+
+        JScrollPane pageScroll = new JScrollPane(content);
+        pageScroll.setBorder(null);
+        pageScroll.getVerticalScrollBar().setUnitIncrement(16);
 
         add(top, BorderLayout.NORTH);
-        add(marketScroll, BorderLayout.CENTER);
-        add(fillsScroll, BorderLayout.SOUTH);
+        add(pageScroll, BorderLayout.CENTER);
     }
 
     public void setRefreshAction(Runnable refreshAction)
@@ -81,6 +119,11 @@ public class HeoaFlipsPanel extends PluginPanel
         SwingUtilities.invokeLater(() ->
         {
             status.setText("Market data disabled");
+            scannerStatus.setText("Scanner paused");
+            scannerRows.removeAll();
+            scannerRows.add(new JLabel("Enable 'Market data' in Heoa-Flips settings."));
+            scannerRows.revalidate();
+            scannerRows.repaint();
             output.setText("Enable 'Market data' in Heoa-Flips settings to connect.\n"
                 + "This setting is off by default.");
         });
@@ -88,12 +131,20 @@ public class HeoaFlipsPanel extends PluginPanel
 
     public void setLoading()
     {
-        SwingUtilities.invokeLater(() -> status.setText("Refreshing public market observations..."));
+        SwingUtilities.invokeLater(() ->
+        {
+            status.setText("Refreshing public market observations...");
+            scannerStatus.setText("Updating opportunities...");
+        });
     }
 
     public void setError(String message)
     {
-        SwingUtilities.invokeLater(() -> status.setText(message));
+        SwingUtilities.invokeLater(() ->
+        {
+            status.setText(message);
+            scannerStatus.setText("Scanner data unavailable — check feed status above.");
+        });
     }
 
     public void showData(Map<Integer, ItemMetadata> metadata,
@@ -112,14 +163,43 @@ public class HeoaFlipsPanel extends PluginPanel
             staleSides += (observation.isBuyFresh(now) ? 0 : 1) + (observation.isSellFresh(now) ? 0 : 1);
         }
 
-        StringBuilder text = new StringBuilder();
-        text.append("Tracked items: ").append(safeObservations.size()).append("\n")
+        List<Opportunity> opportunities = new ArrayList<>();
+        for (MarketObservation observation : safeObservations.values())
+        {
+            if (!observation.isBuyFresh(now) || !observation.isSellFresh(now)
+                || observation.getInstantBuyPrice() == null || observation.getInstantSellPrice() == null)
+            {
+                continue;
+            }
+
+            long buyPrice = observation.getInstantSellPrice();
+            long sellPrice = observation.getInstantBuyPrice();
+            if (buyPrice <= 0L || sellPrice <= 0L)
+            {
+                continue;
+            }
+
+            ItemMetadata item = safeMetadata.get(observation.getItemId());
+            long netPerItem = MarketMath.calculateNetProfit(buyPrice, sellPrice);
+            opportunities.add(new Opportunity(
+                observation.getItemId(),
+                item == null ? "Item " + observation.getItemId() : item.getName(),
+                buyPrice,
+                sellPrice,
+                netPerItem,
+                item == null ? null : item.getBuyLimit(),
+                Math.max(observation.getBuyAgeSeconds(now), observation.getSellAgeSeconds(now))
+            ));
+        }
+        opportunities.sort(Comparator.comparingLong(Opportunity::getNetPerItem).reversed());
+
+        StringBuilder feedText = new StringBuilder();
+        feedText.append("Tracked items: ").append(safeObservations.size()).append("\n")
             .append("Catalogue items: ").append(safeMetadata.size()).append("\n")
             .append("Fresh price sides (<= 3 min): ").append(freshSides).append("\n")
             .append("Stale/missing price sides: ").append(staleSides).append("\n")
             .append("Updated locally: ").append(TIME_FORMAT.format(Instant.now())).append("\n\n")
             .append("LATEST OBSERVATIONS (not order-book quotes)\n")
-            .append("Each side is judged independently.\n")
             .append("--------------------------------------\n");
 
         safeObservations.values().stream()
@@ -130,25 +210,96 @@ public class HeoaFlipsPanel extends PluginPanel
             {
                 ItemMetadata item = safeMetadata.get(observation.getItemId());
                 String name = item == null ? "Item " + observation.getItemId() : item.getName();
-                text.append(name).append("\n")
-                    .append("  Instant-buy: ")
-                    .append(formatPrice(observation.getInstantBuyPrice()))
+                feedText.append(name).append("\n")
+                    .append("  High-side: ").append(formatPrice(observation.getInstantBuyPrice()))
                     .append(" | ").append(formatSide(observation.isBuyFresh(now), observation.getBuyAgeSeconds(now))).append("\n")
-                    .append("  Instant-sell: ")
-                    .append(formatPrice(observation.getInstantSellPrice()))
+                    .append("  Low-side:  ").append(formatPrice(observation.getInstantSellPrice()))
                     .append(" | ").append(formatSide(observation.isSellFresh(now), observation.getSellAgeSeconds(now))).append("\n");
             });
 
-        text.append("\nFreshness is a filter, not a profit signal.\n")
+        feedText.append("\nFreshness is a filter, not a profit signal.\n")
             .append("Public prices can lag actual in-game trades.");
 
-        final String rendered = text.toString();
+        final String renderedFeed = feedText.toString();
         SwingUtilities.invokeLater(() ->
         {
             status.setText("Feed received. Freshness checks applied.");
-            output.setText(rendered);
+            scannerStatus.setText(opportunities.size() + " items with two fresh price sides • best estimated margin first");
+            renderOpportunities(opportunities);
+            output.setText(renderedFeed);
             output.setCaretPosition(0);
         });
+    }
+
+    private void renderOpportunities(List<Opportunity> opportunities)
+    {
+        scannerRows.removeAll();
+        if (opportunities.isEmpty())
+        {
+            scannerRows.add(new JLabel("No items currently have two fresh price observations."));
+            scannerRows.add(Box.createVerticalStrut(6));
+            scannerRows.add(new JLabel("This is safer than displaying stale or incomplete estimates."));
+        }
+        else
+        {
+            int count = Math.min(MAX_SCANNER_ROWS, opportunities.size());
+            for (int i = 0; i < count; i++)
+            {
+                Opportunity opportunity = opportunities.get(i);
+                JPanel card = new JPanel();
+                card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+                card.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createEtchedBorder(),
+                    BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+
+                JLabel name = new JLabel(opportunity.name);
+                name.setFont(name.getFont().deriveFont(Font.BOLD, 12f));
+                JLabel estimate = new JLabel("Est. net / item: " + formatSignedGp(opportunity.netPerItem));
+                estimate.setFont(estimate.getFont().deriveFont(Font.BOLD));
+                JLabel prices = new JLabel("<html>Buy ref: " + formatPrice(opportunity.buyPrice)
+                    + "<br>Sell ref: " + formatPrice(opportunity.sellPrice) + "</html>");
+                JLabel limit = new JLabel("4-hour buy limit: "
+                    + (opportunity.buyLimit == null ? "unknown" : String.format("%,d", opportunity.buyLimit))
+                    + " • data age: " + opportunity.ageSeconds + "s");
+                limit.setFont(limit.getFont().deriveFont(10f));
+
+                JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
+                JButton copyBuy = new JButton("Copy buy");
+                JButton copySell = new JButton("Copy sell");
+                copyBuy.setToolTipText("Copy the low-side reference price. Enter it manually in the GE.");
+                copySell.setToolTipText("Copy the high-side reference price. Enter it manually in the GE.");
+                copyBuy.addActionListener(event -> copyToClipboard(
+                    String.valueOf(opportunity.buyPrice), "Buy reference price copied."));
+                copySell.addActionListener(event -> copyToClipboard(
+                    String.valueOf(opportunity.sellPrice), "Sell reference price copied."));
+                actions.add(copyBuy);
+                actions.add(copySell);
+
+                card.add(name);
+                card.add(estimate);
+                card.add(prices);
+                card.add(limit);
+                card.add(actions);
+                card.setAlignmentX(LEFT_ALIGNMENT);
+                scannerRows.add(card);
+                scannerRows.add(Box.createVerticalStrut(5));
+            }
+        }
+        scannerRows.revalidate();
+        scannerRows.repaint();
+    }
+
+    private void copyToClipboard(String value, String successMessage)
+    {
+        try
+        {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(value), null);
+            status.setText(successMessage + " Paste manually into the GE.");
+        }
+        catch (IllegalStateException | java.awt.HeadlessException ex)
+        {
+            status.setText("Clipboard is unavailable. Please enter the displayed value manually.");
+        }
     }
 
     public void showRecentFills(List<GeFillTracker.FillDelta> fills, Map<Integer, ItemMetadata> metadata)
@@ -192,6 +343,11 @@ public class HeoaFlipsPanel extends PluginPanel
         return value == null ? "n/a" : String.format("%,d gp", value);
     }
 
+    private static String formatSignedGp(long value)
+    {
+        return (value > 0 ? "+" : "") + String.format("%,d gp", value);
+    }
+
     private static String formatSide(boolean fresh, long seconds)
     {
         if (seconds == Long.MAX_VALUE)
@@ -212,5 +368,33 @@ public class HeoaFlipsPanel extends PluginPanel
             return seconds + "s";
         }
         return TimeUnit.SECONDS.toMinutes(seconds) + "m";
+    }
+
+    private static final class Opportunity
+    {
+        private final int itemId;
+        private final String name;
+        private final long buyPrice;
+        private final long sellPrice;
+        private final long netPerItem;
+        private final Integer buyLimit;
+        private final long ageSeconds;
+
+        private Opportunity(int itemId, String name, long buyPrice, long sellPrice,
+                            long netPerItem, Integer buyLimit, long ageSeconds)
+        {
+            this.itemId = itemId;
+            this.name = name;
+            this.buyPrice = buyPrice;
+            this.sellPrice = sellPrice;
+            this.netPerItem = netPerItem;
+            this.buyLimit = buyLimit;
+            this.ageSeconds = ageSeconds;
+        }
+
+        private long getNetPerItem()
+        {
+            return netPerItem;
+        }
     }
 }
