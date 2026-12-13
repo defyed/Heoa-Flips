@@ -377,8 +377,8 @@ public class HeoaFlipsPlugin extends Plugin
                 long ageSeconds = Math.max(0L, (nowMillis - firstSeen) / 1000L);
                 ItemMetadata item = metadata.get(itemId);
                 OfferAdvisor.Advice advice = OfferAdvisor.evaluate(
-                    itemId, side, offer.getPrice(), observations.get(itemId),
-                    activitySignals.get(itemId), now);
+                    itemId, item == null ? null : item.getName(), side, offer.getPrice(),
+                    observations.get(itemId), activitySignals.get(itemId), now);
                 reviews.add(new ActiveOfferReview(slot, itemId,
                     item == null ? "Item " + itemId : item.getName(),
                     side, offer.getPrice(), offer.getTotalQuantity(),
