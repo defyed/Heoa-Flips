@@ -942,7 +942,8 @@ public class HeoaFlipsPanel extends PluginPanel
                     "Review slot " + (offer.getSlot() + 1) + ": " + offer.getItemName());
                 current.setFont(current.getFont().deriveFont(Font.BOLD, 11f));
                 suggestion.add(current);
-                suggestion.add(new JLabel("Current buy offer: " + offer.getAdvice().getExplanation()));
+                suggestion.add(new JLabel("Active for: " + formatAge(offer.getAgeSeconds())
+                    + " • " + offer.getAdvice().getExplanation()));
                 JLabel replacement = itemNameLabel(replacementChoice.itemId,
                     "Possible replacement: " + replacementChoice.name);
                 replacement.setFont(replacement.getFont().deriveFont(Font.BOLD, 11f));
@@ -1008,7 +1009,8 @@ public class HeoaFlipsPanel extends PluginPanel
     {
         OfferAdvisor.Action action = offer.getAdvice() == null
             ? OfferAdvisor.Action.CHECK_INPUT : offer.getAdvice().getAction();
-        return action == OfferAdvisor.Action.BUY_PRICE_BELOW_RECENT_RANGE
+        return offer.getAgeSeconds() >= 600L
+            || action == OfferAdvisor.Action.BUY_PRICE_BELOW_RECENT_RANGE
             || action == OfferAdvisor.Action.WAIT_FOR_FRESH_DATA;
     }
 
