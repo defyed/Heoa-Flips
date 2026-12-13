@@ -44,6 +44,10 @@ public class HeoaFlipsPanel extends PluginPanel
 
     private final JLabel status = new JLabel("Market data is disabled. Enable it in Heoa-Flips settings.");
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
+    private final JLabel periodProfitLabel = new JLabel("— GP");
+    private final JLabel unrealizedLabel = new JLabel("Unrealized: awaiting tracked purchases");
+    private final JComboBox<String> profitTimeframe = new JComboBox<>(new String[]{"1 hour", "4 hours", "8 hours", "24 hours", "7 days", "All time"});
+    private Runnable profitTimeframeAction = () -> { };
     private final JPanel scannerRows = new JPanel();
     private final JTextField itemSearch = new JTextField();
     private final JTextField bankrollInput = new JTextField("1,000,000,000", 12);
@@ -106,7 +110,26 @@ public class HeoaFlipsPanel extends PluginPanel
         refreshButton.addActionListener(event -> refreshAction.run());
 
         JPanel top = new JPanel(new BorderLayout(4, 6));
-        top.add(heading, BorderLayout.NORTH);
+        JPanel headingBlock = new JPanel();
+        headingBlock.setLayout(new BoxLayout(headingBlock, BoxLayout.Y_AXIS));
+        headingBlock.add(heading);
+        JPanel profitBlock = new JPanel();
+        profitBlock.setLayout(new BoxLayout(profitBlock, BoxLayout.Y_AXIS));
+        JLabel profitCaption = new JLabel("REALIZED PROFIT / LOSS");
+        profitCaption.setFont(profitCaption.getFont().deriveFont(Font.BOLD, 10f));
+        periodProfitLabel.setFont(periodProfitLabel.getFont().deriveFont(Font.BOLD, 20f));
+        unrealizedLabel.setFont(unrealizedLabel.getFont().deriveFont(10f));
+        JPanel periodRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        periodRow.add(new JLabel("Period:"));
+        profitTimeframe.setSelectedItem("8 hours");
+        profitTimeframe.addActionListener(event -> profitTimeframeAction.run());
+        periodRow.add(profitTimeframe);
+        profitBlock.add(profitCaption);
+        profitBlock.add(periodProfitLabel);
+        profitBlock.add(unrealizedLabel);
+        profitBlock.add(periodRow);
+        headingBlock.add(profitBlock);
+        top.add(headingBlock, BorderLayout.NORTH);
         top.add(status, BorderLayout.CENTER);
         top.add(refreshButton, BorderLayout.SOUTH);
 
@@ -189,6 +212,35 @@ public class HeoaFlipsPanel extends PluginPanel
     public void setRefreshAction(Runnable refreshAction)
     {
         this.refreshAction = refreshAction;
+    }
+
+    public void setProfitTimeframeAction(Runnable action)
+    {
+        this.profitTimeframeAction = action == null ? () -> { } : action;
+    }
+
+    public long getProfitTimeframeMillis()
+    {
+        String selected = (String) profitTimeframe.getSelectedItem();
+        if ("1 hour".equals(selected)) return TimeUnit.HOURS.toMillis(1);
+        if ("4 hours".equals(selected)) return TimeUnit.HOURS.toMillis(4);
+        if ("24 hours".equals(selected)) return TimeUnit.HOURS.toMillis(24);
+        if ("7 days".equals(selected)) return TimeUnit.DAYS.toMillis(7);
+        if ("All time".equals(selected)) return 0L;
+        return TimeUnit.HOURS.toMillis(8);
+    }
+
+    public void showProfitLoss(ProfitLossTracker.Snapshot snapshot, boolean marketPricesAvailable)
+    {
+        if (snapshot == null) return;
+        SwingUtilities.invokeLater(() ->
+        {
+            periodProfitLabel.setText(formatSignedGp(snapshot.getRealizedNetGp()));
+            unrealizedLabel.setText("Unrealized: "
+                + (marketPricesAvailable && snapshot.hasCurrentPrice()
+                    ? formatSignedGp(snapshot.getUnrealizedNetGp())
+                    : "price data unavailable"));
+        });
     }
 
     public void setHistoryAction(BiConsumer<Integer, String> historyAction)
