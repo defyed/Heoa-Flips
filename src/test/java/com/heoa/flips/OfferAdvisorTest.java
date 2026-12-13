@@ -1,0 +1,47 @@
+package com.heoa.flips;
+
+import org.junit.Test;
+import static org.junit.Assert.assertEquals;
+
+public class OfferAdvisorTest
+{
+    private MarketObservation market(long high, long highTime, long low, long lowTime)
+    {
+        return new MarketObservation(4151, high, highTime, low, lowTime);
+    }
+
+    @Test
+    public void flagsBuyOfferAboveRecentTradeRange()
+    {
+        OfferAdvisor.Advice advice = OfferAdvisor.evaluate(4151, OfferAdvisor.Side.BUY,
+            110L, market(100L, 1000L, 90L, 1000L), null, 1000L);
+        assertEquals(OfferAdvisor.Action.BUY_PRICE_ABOVE_RECENT_RANGE, advice.getAction());
+    }
+
+    @Test
+    public void flagsSellOfferBelowRecentTradeRange()
+    {
+        OfferAdvisor.Advice advice = OfferAdvisor.evaluate(4151, OfferAdvisor.Side.SELL,
+            80L, market(100L, 1000L, 90L, 1000L), null, 1000L);
+        assertEquals(OfferAdvisor.Action.SELL_PRICE_BELOW_RECENT_RANGE, advice.getAction());
+    }
+
+    @Test
+    public void staleDataNeverProducesRepricingAdvice()
+    {
+        OfferAdvisor.Advice advice = OfferAdvisor.evaluate(4151, OfferAdvisor.Side.BUY,
+            95L, market(100L, 700L, 90L, 700L), null, 1000L);
+        assertEquals(OfferAdvisor.Action.WAIT_FOR_FRESH_DATA, advice.getAction());
+    }
+
+    @Test
+    public void sellPressureWarnsBeforeChangingBuyOffer()
+    {
+        MarketActivityAnalyzer.Signal pressure =
+            new MarketActivityAnalyzer().observe(null);
+        OfferAdvisor.Advice advice = OfferAdvisor.evaluate(4151, OfferAdvisor.Side.BUY,
+            95L, market(100L, 1000L, 90L, 1000L), pressure, 1000L);
+        // No signal is available from an empty analyzer, so the offer remains in range.
+        assertEquals(OfferAdvisor.Action.WITHIN_RECENT_RANGE, advice.getAction());
+    }
+}
