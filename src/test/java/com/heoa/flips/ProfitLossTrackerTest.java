@@ -85,4 +85,37 @@ public class ProfitLossTrackerTest
         assertEquals(0L, snapshot.getUnrealizedNetGp());
         assertFalse(snapshot.hasCurrentPrice());
     }
+
+    @Test
+    public void persistsOpenLotsAndRealizedHistoryAcrossReload() throws Exception
+    {
+        java.nio.file.Path directory = java.nio.file.Files.createTempDirectory("heoa-ledger-test");
+        java.io.File file = directory.resolve("account.properties").toFile();
+        ProfitLossTracker original = new ProfitLossTracker();
+        original.record(new GeFillTracker.FillDelta(0, 995, GeFillTracker.Side.BUY,
+            10, 10000, 1000, 1000L));
+        original.record(new GeFillTracker.FillDelta(1, 995, GeFillTracker.Side.SELL,
+            4, 4800, 1200, 2000L));
+        original.saveTo(file);
+
+        ProfitLossTracker restored = new ProfitLossTracker();
+        assertTrue(restored.loadFrom(file));
+        ProfitLossTracker.Snapshot snapshot = restored.snapshot(3000L, 60000L, 0, 1200L);
+        assertEquals(704L, snapshot.getRealizedNetGp());
+        assertEquals(6L, snapshot.getTrackedQuantity());
+        assertEquals(6000L, snapshot.getTrackedCostGp());
+    }
+
+    @Test
+    public void corruptLedgerDoesNotEraseExistingTrackedPositions() throws Exception
+    {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("heoa-ledger-corrupt", ".properties");
+        java.nio.file.Files.write(file, "version=1\\nlot.count=not-a-number\\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        ProfitLossTracker tracker = new ProfitLossTracker();
+        tracker.record(new GeFillTracker.FillDelta(0, 995, GeFillTracker.Side.BUY,
+            2, 2000, 1000, 1000L));
+        assertFalse(tracker.loadFrom(file.toFile()));
+        assertEquals(2L, tracker.snapshot(2000L, 60000L, 0, 1200L).getTrackedQuantity());
+    }
+
 }
