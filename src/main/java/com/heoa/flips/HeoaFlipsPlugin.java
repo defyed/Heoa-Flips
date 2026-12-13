@@ -32,6 +32,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.GrandExchangeOffer;
 import net.runelite.api.GrandExchangeOfferState;
 import net.runelite.api.VarPlayer;
+import net.runelite.api.gameval.VarClientID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -118,6 +119,7 @@ public class HeoaFlipsPlugin extends Plugin
     private boolean trendHistoryFetchInFlight;
     private String loadedLedgerAccount;
     private volatile QuickSetTrade activeQuickSetTrade;
+    private int preparedSearchItemId = -1;
     private GeRecommendationOverlay geRecommendationOverlay;
     private final Map<Integer, String> activeOfferIdentities = new java.util.HashMap<>();
     private final Map<Integer, Long> activeOfferFirstSeenMillis = new java.util.HashMap<>();
@@ -401,6 +403,7 @@ public class HeoaFlipsPlugin extends Plugin
     public void onGameTick(GameTick event)
     {
         ensureLedgerLoaded();
+        prepareRecommendationSearch();
         if (!ownedContainersSeeded && client.getGameState() == GameState.LOGGED_IN)
         {
             seedOwnedContainers();
@@ -417,6 +420,32 @@ public class HeoaFlipsPlugin extends Plugin
             refreshOwnedItemReviews();
             refreshCapitalSnapshot();
         }
+    }
+
+    private void prepareRecommendationSearch()
+    {
+        QuickSetTrade trade = activeQuickSetTrade;
+        Widget searchRoot = client.getWidget(InterfaceID.Chatbox.MES_LAYER);
+        Widget searchResults = client.getWidget(InterfaceID.Chatbox.MES_LAYER_SCROLLCONTENTS);
+        boolean searchVisible = searchRoot != null && !searchRoot.isHidden()
+            && searchResults != null && !searchResults.isHidden();
+        if (!searchVisible)
+        {
+            preparedSearchItemId = -1;
+            return;
+        }
+        if (trade == null || preparedSearchItemId == trade.getItemId())
+        {
+            return;
+        }
+
+        // Populate the game's own GE search results with the single selected recommendation.
+        // The user still chooses the visible result; no click or offer submission is automated.
+        client.setVarcStrValue(VarClientID.MESLAYERINPUT, trade.getItemName());
+        client.setGeSearchResultCount(1);
+        client.setGeSearchResultIds(new short[]{(short) trade.getItemId()});
+        client.setGeSearchResultIndex(0);
+        preparedSearchItemId = trade.getItemId();
     }
 
     private void refreshActiveOfferReviews()
