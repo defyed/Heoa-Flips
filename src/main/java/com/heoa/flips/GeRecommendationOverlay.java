@@ -86,6 +86,9 @@ final class GeRecommendationOverlay extends Overlay
         }
 
         Widget confirmButton = client.getWidget(InterfaceID.GeOffers.SETUP_CONFIRM);
+        // RuneScape requests GE quantity/price through the chatbox numeric prompt.
+        // Highlight that prompt when it is actually visible; never type into it.
+        Widget chatInput = client.getWidget(InterfaceID.Chatbox.INPUT);
 
         Graphics2D g = (Graphics2D) graphics.create();
         try
@@ -110,6 +113,31 @@ final class GeRecommendationOverlay extends Overlay
             }
 
 
+
+            if (chatInput != null && !chatInput.isHidden())
+            {
+                Rectangle inputBounds = chatInput.getBounds();
+                if (inputBounds != null && !inputBounds.isEmpty())
+                {
+                    g.setColor(new Color(YELLOW.getRed(), YELLOW.getGreen(), YELLOW.getBlue(), 70));
+                    g.fillRoundRect(inputBounds.x - 5, inputBounds.y - 4,
+                        inputBounds.width + 10, inputBounds.height + 8, 9, 9);
+                    g.setColor(YELLOW);
+                    g.setStroke(new BasicStroke(3f));
+                    g.drawRoundRect(inputBounds.x - 5, inputBounds.y - 4,
+                        inputBounds.width + 10, inputBounds.height + 8, 9, 9);
+                    String prompt = "GE INPUT • ENTER PRICE / QUANTITY MANUALLY";
+                    g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
+                    int promptWidth = g.getFontMetrics().stringWidth(prompt) + 12;
+                    int px = Math.max(4, Math.min(inputBounds.x,
+                        client.getCanvasWidth() - promptWidth - 4));
+                    int py = Math.max(4, inputBounds.y - 21);
+                    g.setColor(PANEL);
+                    g.fillRoundRect(px, py, promptWidth, 17, 6, 6);
+                    g.setColor(YELLOW);
+                    g.drawString(prompt, px + 6, py + 12);
+                }
+            }
 
             if (confirmButton != null && !confirmButton.isHidden())
             {
