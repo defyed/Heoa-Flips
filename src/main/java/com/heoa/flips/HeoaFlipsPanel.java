@@ -862,6 +862,15 @@ public class HeoaFlipsPanel extends PluginPanel
             {
                 Opportunity opportunity = ranked.get(i);
                 MarketTrendAnalyzer.Signal activity = trendSignal(opportunity.itemId);
+                Integer remainingLimit = latestRemainingLimits.get(opportunity.itemId);
+                Integer sizingLimit = buyLimitHistoryReady ? remainingLimit : opportunity.buyLimit;
+                CapitalPlanner.Plan sizing = sizingLimit != null && sizingLimit > 0
+                    ? CapitalPlanner.plan(availableCapitalGp, availableGeSlots, sizingRisk,
+                        opportunity.buyPrice, sizingLimit)
+                    : null;
+                long quantity = sizing == null ? 0L : sizing.getQuantity();
+                long totalProfit = quantity > 0L && opportunity.netPerItem > Long.MAX_VALUE / quantity
+                    ? Long.MAX_VALUE : opportunity.netPerItem * quantity;
                 JPanel card = new JPanel();
                 card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
                 card.setBorder(BorderFactory.createCompoundBorder(
