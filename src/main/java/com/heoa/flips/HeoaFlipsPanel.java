@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.function.IntConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -64,6 +65,8 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JTextArea fillsOutput = new JTextArea();
     private final JTextArea offersOutput = new JTextArea();
     private final JTextArea ownedOutput = new JTextArea();
+    private final JPanel riskRows = new JPanel();
+    private IntConsumer ignoreRiskAction = itemId -> { };
     private final JButton refreshButton = new JButton("Refresh market data");
     private Runnable refreshAction = () -> { };
     private BiConsumer<Integer, String> historyAction = (itemId, lookback) -> { };
@@ -102,6 +105,9 @@ public class HeoaFlipsPanel extends PluginPanel
         ownedOutput.setWrapStyleWord(true);
         ownedOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
         ownedOutput.setText("Inventory and equipment holdings will appear here.\nBank holdings appear after the bank container is observed.");
+
+        riskRows.setLayout(new BoxLayout(riskRows, BoxLayout.Y_AXIS));
+        riskRows.add(new JLabel("No cost-basis downside alerts."));
 
         scannerRows.setLayout(new BoxLayout(scannerRows, BoxLayout.Y_AXIS));
         scannerRows.setBorder(BorderFactory.createEmptyBorder(4, 2, 4, 2));
@@ -185,6 +191,10 @@ public class HeoaFlipsPanel extends PluginPanel
         offersScroll.setBorder(BorderFactory.createTitledBorder("Your active GE offer reviews"));
         offersScroll.setPreferredSize(new Dimension(300, 150));
 
+        JScrollPane riskScroll = new JScrollPane(riskRows);
+        riskScroll.setBorder(BorderFactory.createTitledBorder("POSITION RISK — REVIEW SELL OR HOLD"));
+        riskScroll.setPreferredSize(new Dimension(300, 150));
+
         JScrollPane ownedScroll = new JScrollPane(ownedOutput);
         ownedScroll.setBorder(BorderFactory.createTitledBorder("Your owned item review"));
         ownedScroll.setPreferredSize(new Dimension(300, 190));
@@ -196,6 +206,8 @@ public class HeoaFlipsPanel extends PluginPanel
         content.add(marketScroll);
         content.add(Box.createVerticalStrut(8));
         content.add(offersScroll);
+        content.add(Box.createVerticalStrut(8));
+        content.add(riskScroll);
         content.add(Box.createVerticalStrut(8));
         content.add(ownedScroll);
         content.add(Box.createVerticalStrut(8));
@@ -240,6 +252,53 @@ public class HeoaFlipsPanel extends PluginPanel
                 + (marketPricesAvailable && snapshot.hasCurrentPrice()
                     ? formatSignedGp(snapshot.getUnrealizedNetGp())
                     : "price data unavailable"));
+        });
+    }
+
+
+    public void setIgnoreRiskAction(IntConsumer action)
+    {
+        this.ignoreRiskAction = action == null ? itemId -> { } : action;
+    }
+
+    public void showRiskAlerts(List<PositionRiskAdvisor.Alert> alerts, Map<Integer, ItemMetadata> metadata)
+    {
+        List<PositionRiskAdvisor.Alert> safe = alerts == null ? Collections.emptyList() : alerts;
+        Map<Integer, ItemMetadata> names = metadata == null ? Collections.emptyMap() : metadata;
+        SwingUtilities.invokeLater(() ->
+        {
+            riskRows.removeAll();
+            if (safe.isEmpty())
+            {
+                riskRows.add(new JLabel("No current losses with fresh sell-side prices."));
+            }
+            else
+            {
+                for (PositionRiskAdvisor.Alert alert : safe)
+                {
+                    ItemMetadata item = names.get(alert.getItemId());
+                    String name = item == null ? "Item " + alert.getItemId() : item.getName();
+                    JPanel row = new JPanel();
+                    row.setLayout(new BoxLayout(row, BoxLayout.Y_AXIS));
+                    row.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
+                        BorderFactory.createEmptyBorder(4, 5, 4, 5)));
+                    JLabel title = new JLabel(name + " • " + String.format("%,d", alert.getQuantity()));
+                    title.setFont(title.getFont().deriveFont(Font.BOLD, 11f));
+                    row.add(title);
+                    row.add(new JLabel("Estimated loss if sold now: -" + formatPrice(alert.getEstimatedLossGp())
+                        + " (" + String.format("%.1f%%", alert.getLossPercent()) + ")"));
+                    row.add(new JLabel("Indicative exit after tax: " + formatPrice(alert.getEstimatedExitGp())));
+                    JButton ignore = new JButton("Keep / skip this warning");
+                    ignore.setToolTipText("Hide this item's downside warning for this session. The position remains tracked.");
+                    ignore.addActionListener(event -> ignoreRiskAction.accept(alert.getItemId()));
+                    row.add(ignore);
+                    row.setAlignmentX(LEFT_ALIGNMENT);
+                    riskRows.add(row);
+                    riskRows.add(Box.createVerticalStrut(4));
+                }
+            }
+            riskRows.revalidate();
+            riskRows.repaint();
         });
     }
 
@@ -502,22 +561,6 @@ public class HeoaFlipsPanel extends PluginPanel
                 historyButton.setToolTipText("Load historical average prices and traded volumes for this item.");
                 historyButton.addActionListener(event -> historyAction.accept(item.getId(), "7d"));
                 actions.add(historyButton);
-                if (lowFresh)
-                {
-                    JButton copyBuy = new JButton("Copy low-side");
-                    copyBuy.setToolTipText("Copy the observed low-side reference. Review and enter it manually.");
-                    copyBuy.addActionListener(event -> copyToClipboard(
-                        String.valueOf(lowPrice), "Low-side reference copied."));
-                    actions.add(copyBuy);
-                }
-                if (highFresh)
-                {
-                    JButton copySell = new JButton("Copy high-side");
-                    copySell.setToolTipText("Copy the observed high-side reference. Review and enter it manually.");
-                    copySell.addActionListener(event -> copyToClipboard(
-                        String.valueOf(highPrice), "High-side reference copied."));
-                    actions.add(copySell);
-                }
                 if (actions.getComponentCount() > 0)
                 {
                     card.add(actions);
@@ -574,18 +617,6 @@ public class HeoaFlipsPanel extends PluginPanel
                         ? String.format(" (%.1fx usual)", activity.getVolumeRatio()) : ""));
                 activityLabel.setFont(activityLabel.getFont().deriveFont(10f));
 
-                JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
-                JButton copyBuy = new JButton("Copy buy");
-                JButton copySell = new JButton("Copy sell");
-                copyBuy.setToolTipText("Copy the low-side reference price. Enter it manually in the GE.");
-                copySell.setToolTipText("Copy the high-side reference price. Enter it manually in the GE.");
-                copyBuy.addActionListener(event -> copyToClipboard(
-                    String.valueOf(opportunity.buyPrice), "Buy reference price copied."));
-                copySell.addActionListener(event -> copyToClipboard(
-                    String.valueOf(opportunity.sellPrice), "Sell reference price copied."));
-                actions.add(copyBuy);
-                actions.add(copySell);
-
                 card.add(name);
                 card.add(estimate);
                 card.add(prices);
@@ -599,7 +630,6 @@ public class HeoaFlipsPanel extends PluginPanel
                         + " slot budget"
                     : "Suggested size: 0 • bankroll/price/buy limit too restrictive"));
                 card.add(new JLabel("Planner reserves at least 20% of bankroll; size is a cap, not a fill forecast."));
-                card.add(actions);
                 card.setAlignmentX(LEFT_ALIGNMENT);
                 scannerRows.add(card);
                 scannerRows.add(Box.createVerticalStrut(5));
