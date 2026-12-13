@@ -894,7 +894,6 @@ public class HeoaFlipsPanel extends PluginPanel
                     + (quantity > 0L ? String.format("%,d", quantity) : "unavailable")));
                 card.add(new JLabel("Estimated buy cost: "
                     + (sizing == null || quantity <= 0L ? "unavailable" : formatPrice(sizing.getCapitalGp()))));
-                card.add(new JLabel("Recent sell reference: " + formatPrice(opportunity.sellPrice)));
                 long taxPerItem = MarketMath.calculateTax(opportunity.sellPrice, opportunity.name);
                 long totalTax = quantity > 0L && taxPerItem > Long.MAX_VALUE / quantity
                     ? Long.MAX_VALUE : taxPerItem * quantity;
