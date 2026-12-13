@@ -648,7 +648,7 @@ public class HeoaFlipsPanel extends PluginPanel
         for (Opportunity opportunity : opportunities)
         {
             MarketTrendAnalyzer.Signal signal = trendSignal(opportunity.itemId);
-            if (StrategyAdvisor.isAllowed(opportunity.netPerItem, signal,
+            if (StrategyAdvisor.isAllowedTrend(opportunity.netPerItem, signal,
                 strategyTimeframe, strategyRisk))
             {
                 ranked.add(opportunity);
@@ -656,9 +656,9 @@ public class HeoaFlipsPanel extends PluginPanel
         }
         ranked.sort((left, right) ->
         {
-            double leftScore = StrategyAdvisor.score(left.netPerItem,
+            double leftScore = StrategyAdvisor.scoreTrend(left.netPerItem,
                 trendSignal(left.itemId), strategyTimeframe);
-            double rightScore = StrategyAdvisor.score(right.netPerItem,
+            double rightScore = StrategyAdvisor.scoreTrend(right.netPerItem,
                 trendSignal(right.itemId), strategyTimeframe);
             return Double.compare(rightScore, leftScore);
         });
