@@ -57,6 +57,7 @@ public class HeoaFlipsPlugin extends Plugin
     private MarketDataClient marketDataClient;
 
     private final GeFillTracker fillTracker = new GeFillTracker();
+    private final ProfitLossTracker profitLossTracker = new ProfitLossTracker();
     private final MarketActivityAnalyzer activityAnalyzer = new MarketActivityAnalyzer();
     private final OwnedItemTracker ownedItemTracker = new OwnedItemTracker();
     private final Deque<GeFillTracker.FillDelta> recentFills = new ArrayDeque<>();
@@ -83,6 +84,7 @@ public class HeoaFlipsPlugin extends Plugin
     protected void startUp()
     {
         fillTracker.clear();
+        profitLossTracker.clear();
         activityAnalyzer.clear();
         ownedItemTracker.clear();
         ownedContainersSeeded = false;
@@ -91,6 +93,7 @@ public class HeoaFlipsPlugin extends Plugin
 
         panel = new HeoaFlipsPanel();
         panel.setRefreshAction(this::refreshNow);
+        panel.setProfitTimeframeAction(this::refreshProfitLoss);
         panel.setHistoryAction((itemId, lookback) -> marketDataClient.fetchTimeseries(itemId, lookback,
             points ->
             {
@@ -113,6 +116,7 @@ public class HeoaFlipsPlugin extends Plugin
         panel.showRecentFills(new ArrayList<>(recentFills), metadata);
         panel.showActiveOffers(Collections.emptyList());
         panel.showOwnedItems(Collections.emptyList(), false, 0L);
+        refreshProfitLoss();
 
         BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         navigationButton = NavigationButton.builder()
@@ -131,6 +135,7 @@ public class HeoaFlipsPlugin extends Plugin
     {
         stopScheduler();
         fillTracker.clear();
+        profitLossTracker.clear();
         activityAnalyzer.clear();
         ownedItemTracker.clear();
         ownedContainersSeeded = false;
@@ -182,6 +187,8 @@ public class HeoaFlipsPlugin extends Plugin
             event.getSlot(), snapshot, System.currentTimeMillis());
         if (fill != null)
         {
+            profitLossTracker.record(fill);
+            refreshProfitLoss();
             recentFills.addLast(fill);
             while (recentFills.size() > MAX_SESSION_FILLS)
             {
@@ -334,6 +341,31 @@ public class HeoaFlipsPlugin extends Plugin
             }
         }
         ownedItemTracker.update(kind, quantities, System.currentTimeMillis());
+    }
+
+
+    private void refreshProfitLoss()
+    {
+        HeoaFlipsPanel currentPanel = panel;
+        if (currentPanel == null)
+        {
+            return;
+        }
+        long nowMillis = System.currentTimeMillis();
+        long timeframeMillis = currentPanel.getProfitTimeframeMillis();
+        Map<Integer, Long> sellPrices = new java.util.HashMap<>();
+        long nowSeconds = nowMillis / 1000L;
+        for (Map.Entry<Integer, MarketObservation> entry : observations.entrySet())
+        {
+            MarketObservation observation = entry.getValue();
+            if (observation != null && observation.isSellFresh(nowSeconds)
+                && observation.getInstantSellPrice() != null && observation.getInstantSellPrice() > 0L)
+            {
+                sellPrices.put(entry.getKey(), observation.getInstantSellPrice());
+            }
+        }
+        ProfitLossTracker.Snapshot snapshot = profitLossTracker.snapshot(nowMillis, timeframeMillis, sellPrices);
+        currentPanel.showProfitLoss(snapshot, !sellPrices.isEmpty());
     }
 
     private void refreshOwnedItemReviews()
@@ -540,6 +572,7 @@ public class HeoaFlipsPlugin extends Plugin
                 {
                     panel.showData(metadata, observations, activitySignals);
                     refreshOwnedItemReviews();
+                    refreshProfitLoss();
                 }
             }, volumeError ->
             {
@@ -548,6 +581,7 @@ public class HeoaFlipsPlugin extends Plugin
                 {
                     panel.showData(metadata, observations, activitySignals);
                     refreshOwnedItemReviews();
+                    refreshProfitLoss();
                     panel.setSecondaryStatus("Volume feed unavailable; activity signals may be stale.");
                 }
             });
