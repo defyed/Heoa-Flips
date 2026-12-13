@@ -22,6 +22,9 @@ Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated
 - Captures positive fill deltas for the user's own offers, including partial fills.
 - Seeds existing offers at startup to avoid counting old filled quantities as new trades.
 - Shows a bounded, session-only fill journal in the sidebar.
+- Sidebar market scanner is now placed first, ranking items with two fresh price sides by indicative estimated net GP per item.
+- Scanner rows show low/high reference prices, data age, estimated net per item, and the published four-hour buy limit when available.
+- Buy/sell reference-price buttons copy a value to the clipboard for the player to paste manually; they do not interact with the game.
 - No account identifier or offer history is uploaded; fill records are currently kept in memory and cleared when the plugin stops.
 
 This is an early development build. It has not yet been tested inside the user's RuneLite/Jagex Launcher setup. Do not treat it as a finished or profitable trading system.
@@ -32,7 +35,7 @@ This is an early development build. It has not yet been tested inside the user's
 - No pretend order book: public price feeds are completed-trade observations, not every live GE offer.
 - Risk before projected profit: account for tax, buy limits, liquidity, stale observations, concentration, and downside.
 - Local-first: keep player settings and research history on the user's machine by default.
-- Human-controlled trading: the player manually makes and manages every in-game offer.
+- Human-controlled trading: the player manually makes and manages every in-game offer. Scanner estimates are not guaranteed fills or profit.
 - No paid dependency by default: add paid services only after tests show a measurable data-quality improvement.
 
 ## Planned capabilities
@@ -66,7 +69,7 @@ The GrandExchange.com API is useful for research and historical comparison, but 
 
 ## RuneLite and game-integrity boundary
 
-The RuneLite integration is a read-only research companion. It must not automate mouse or keyboard input, type prices into the game, submit or cancel offers, or otherwise perform in-game actions for the player. Third-party network access is opt-in and disabled by default. Network requests must be asynchronous and must not block the client thread.
+The RuneLite integration is a read-only research companion. It must not automate mouse or keyboard input, type prices into the game, submit or cancel offers, or otherwise perform in-game actions for the player. Clipboard copy is a convenience only; the player manually pastes and reviews each value. Third-party network access is opt-in and disabled by default. Network requests must be asynchronous and must not block the client thread.
 
 ## Development and verification
 
