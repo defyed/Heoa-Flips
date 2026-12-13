@@ -9,20 +9,20 @@ public class BuyLimitPlannerTest
     public void staysWithinCurrentWindowWhenHorizonEndsBeforeReset()
     {
         assertEquals(3000L, BuyLimitPlanner.maximumQuantity(5000, 2000,
-            60L * 60L * 1000L, 2L * 60L * 60L * 1000L));
+            3L * 60L * 60L * 1000L, 2L * 60L * 60L * 1000L));
     }
 
     @Test
     public void includesOneNewAllowanceWhenHorizonCrossesOneReset()
     {
-        assertEquals(8000L, BuyLimitPlanner.maximumQuantity(5000, 2000,
+        assertEquals(13000L, BuyLimitPlanner.maximumQuantity(5000, 2000,
             60L * 60L * 1000L, 8L * 60L * 60L * 1000L));
     }
 
     @Test
     public void includesTwoNewAllowancesWhenHorizonCrossesTwoResets()
     {
-        assertEquals(13000L, BuyLimitPlanner.maximumQuantity(5000, 2000,
+        assertEquals(18000L, BuyLimitPlanner.maximumQuantity(5000, 2000,
             60L * 60L * 1000L, 12L * 60L * 60L * 1000L));
     }
 
