@@ -36,12 +36,15 @@ public class HeoaFlipsPanel extends PluginPanel
     private static final DateTimeFormatter FILL_TIME_FORMAT =
         DateTimeFormatter.ofPattern("h:mm:ss a").withZone(ZoneId.systemDefault());
     private static final int MAX_SCANNER_ROWS = 20;
+    private static final int MAX_CATALOGUE_RESULTS = 30;
 
     private final JLabel status = new JLabel("Market data is disabled. Enable it in Heoa-Flips settings.");
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JPanel scannerRows = new JPanel();
     private final JTextField itemSearch = new JTextField();
     private volatile List<Opportunity> latestOpportunities = Collections.emptyList();
+    private volatile Map<Integer, ItemMetadata> latestMetadata = Collections.emptyMap();
+    private volatile Map<Integer, MarketObservation> latestObservations = Collections.emptyMap();
     private final JTextArea output = new JTextArea();
     private final JTextArea fillsOutput = new JTextArea();
     private final JButton refreshButton = new JButton("Refresh market data");
@@ -247,6 +250,8 @@ public class HeoaFlipsPanel extends PluginPanel
         {
             status.setText("Feed received. Freshness checks applied.");
             latestOpportunities = Collections.unmodifiableList(new ArrayList<>(opportunities));
+            latestMetadata = safeMetadata;
+            latestObservations = safeObservations;
             scannerStatus.setText(opportunities.size() + " items with two fresh price sides • ranked by estimated net/item");
             renderOpportunities(opportunities);
             output.setText(renderedFeed);
@@ -259,20 +264,114 @@ public class HeoaFlipsPanel extends PluginPanel
         String query = itemSearch.getText() == null ? "" : itemSearch.getText().trim().toLowerCase(java.util.Locale.ROOT);
         if (query.isEmpty())
         {
+            scannerStatus.setText(latestOpportunities.size()
+                + " items with two fresh price sides • ranked by estimated net/item");
             renderOpportunities(latestOpportunities);
             return;
         }
-        List<Opportunity> filtered = new ArrayList<>();
-        for (Opportunity opportunity : latestOpportunities)
+
+        renderCatalogueSearch(query, latestMetadata, latestObservations);
+    }
+
+    private void renderCatalogueSearch(String query,
+                                       Map<Integer, ItemMetadata> metadata,
+                                       Map<Integer, MarketObservation> observations)
+    {
+        List<ItemMetadata> matches = new ArrayList<>();
+        for (ItemMetadata item : metadata.values())
         {
-            if (opportunity.name.toLowerCase(java.util.Locale.ROOT).contains(query)
-                || String.valueOf(opportunity.itemId).equals(query))
+            if (item.getName().toLowerCase(java.util.Locale.ROOT).contains(query)
+                || String.valueOf(item.getId()).equals(query))
             {
-                filtered.add(opportunity);
+                matches.add(item);
             }
         }
-        scannerStatus.setText(filtered.size() + " matching opportunities • current fresh observations only");
-        renderOpportunities(filtered);
+        matches.sort(Comparator.comparing(item -> item.getName().toLowerCase(java.util.Locale.ROOT)));
+
+        scannerRows.removeAll();
+        int count = Math.min(MAX_CATALOGUE_RESULTS, matches.size());
+        scannerStatus.setText(matches.size() + " catalogue matches • showing "
+            + count + " • fresh prices shown only");
+
+        if (count == 0)
+        {
+            scannerRows.add(new JLabel("No matching items in the loaded catalogue."));
+        }
+        else
+        {
+            long now = Instant.now().getEpochSecond();
+            for (int i = 0; i < count; i++)
+            {
+                ItemMetadata item = matches.get(i);
+                MarketObservation observation = observations.get(item.getId());
+                boolean lowFresh = observation != null && observation.isSellFresh(now);
+                boolean highFresh = observation != null && observation.isBuyFresh(now);
+                Long lowPrice = lowFresh ? observation.getInstantSellPrice() : null;
+                Long highPrice = highFresh ? observation.getInstantBuyPrice() : null;
+
+                JPanel card = new JPanel();
+                card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+                card.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createEtchedBorder(),
+                    BorderFactory.createEmptyBorder(5, 5, 5, 5)));
+
+                JLabel name = new JLabel(item.getName());
+                name.setFont(name.getFont().deriveFont(Font.BOLD, 12f));
+                card.add(name);
+                card.add(new JLabel("Item ID: " + item.getId()
+                    + " • " + (item.isMembers() ? "Members" : "Free-to-play")));
+                card.add(new JLabel("4-hour buy limit: "
+                    + (item.getBuyLimit() == null ? "unknown" : String.format("%,d", item.getBuyLimit()))));
+                card.add(new JLabel("Low-side reference: "
+                    + (lowPrice == null ? "not fresh / unavailable" : formatPrice(lowPrice))));
+                card.add(new JLabel("High-side reference: "
+                    + (highPrice == null ? "not fresh / unavailable" : formatPrice(highPrice))));
+
+                if (lowFresh && highFresh)
+                {
+                    card.add(new JLabel("Indicative net/item: "
+                        + formatSignedGp(MarketMath.calculateNetProfit(lowPrice, highPrice))));
+                    card.add(new JLabel("Oldest price side: "
+                        + Math.max(observation.getBuyAgeSeconds(now), observation.getSellAgeSeconds(now)) + "s"));
+                }
+                else
+                {
+                    card.add(new JLabel("Not enough fresh data for a flip estimate."));
+                }
+
+                JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
+                if (lowFresh)
+                {
+                    JButton copyBuy = new JButton("Copy low-side");
+                    copyBuy.setToolTipText("Copy the observed low-side reference. Review and enter it manually.");
+                    copyBuy.addActionListener(event -> copyToClipboard(
+                        String.valueOf(lowPrice), "Low-side reference copied."));
+                    actions.add(copyBuy);
+                }
+                if (highFresh)
+                {
+                    JButton copySell = new JButton("Copy high-side");
+                    copySell.setToolTipText("Copy the observed high-side reference. Review and enter it manually.");
+                    copySell.addActionListener(event -> copyToClipboard(
+                        String.valueOf(highPrice), "High-side reference copied."));
+                    actions.add(copySell);
+                }
+                if (actions.getComponentCount() > 0)
+                {
+                    card.add(actions);
+                }
+
+                card.setAlignmentX(LEFT_ALIGNMENT);
+                scannerRows.add(card);
+                scannerRows.add(Box.createVerticalStrut(5));
+            }
+            if (matches.size() > MAX_CATALOGUE_RESULTS)
+            {
+                scannerRows.add(new JLabel("Refine your search to see more matches."));
+            }
+        }
+        scannerRows.revalidate();
+        scannerRows.repaint();
     }
 
     private void renderOpportunities(List<Opportunity> opportunities)
