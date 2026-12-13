@@ -26,6 +26,7 @@ import net.runelite.api.GrandExchangeOfferState;
 import net.runelite.api.events.GrandExchangeOfferChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.plugins.Plugin;
@@ -57,6 +58,9 @@ public class HeoaFlipsPlugin extends Plugin
 
     @Inject
     private MarketDataClient marketDataClient;
+
+    @Inject
+    private ItemManager itemManager;
 
     private final GeFillTracker fillTracker = new GeFillTracker();
     private final ProfitLossTracker profitLossTracker = new ProfitLossTracker();
@@ -97,6 +101,7 @@ public class HeoaFlipsPlugin extends Plugin
 
         panel = new HeoaFlipsPanel();
         panel.setRefreshAction(this::refreshNow);
+        panel.setItemIconProvider(itemId -> itemManager.getImage(itemId));
         panel.setProfitTimeframeAction(this::refreshProfitLoss);
         panel.setIgnoreRiskAction(itemId ->
         {
