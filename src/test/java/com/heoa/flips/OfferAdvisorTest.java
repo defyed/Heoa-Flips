@@ -37,11 +37,15 @@ public class OfferAdvisorTest
     @Test
     public void sellPressureWarnsBeforeChangingBuyOffer()
     {
-        MarketActivityAnalyzer.Signal pressure =
-            new MarketActivityAnalyzer().observe(null);
+        MarketActivityAnalyzer analyzer = new MarketActivityAnalyzer();
+        for (int i = 0; i < 6; i++)
+        {
+            analyzer.observe(new MarketVolumeObservation(4151, 100L + i, null, null, 10L, 10L));
+        }
+        analyzer.observe(new MarketVolumeObservation(4151, 106L, null, null, 10L, 100L));
+        MarketActivityAnalyzer.Signal pressure = analyzer.getLatestSignal(4151);
         OfferAdvisor.Advice advice = OfferAdvisor.evaluate(4151, OfferAdvisor.Side.BUY,
             95L, market(100L, 1000L, 90L, 1000L), pressure, 1000L);
-        // No signal is available from an empty analyzer, so the offer remains in range.
-        assertEquals(OfferAdvisor.Action.WITHIN_RECENT_RANGE, advice.getAction());
+        assertEquals(OfferAdvisor.Action.REVIEW_BUY_RISK, advice.getAction());
     }
 }
