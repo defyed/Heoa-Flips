@@ -50,7 +50,8 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JLabel periodProfitLabel = new JLabel("— GP");
     private final JLabel unrealizedLabel = new JLabel("Unrealized: awaiting tracked purchases");
-    private final JComboBox<String> profitTimeframe = new JComboBox<>(new String[]{"5 min", "30 min", "2 hours", "8 hours", "24 hours", "7 days", "All time"});
+    private String strategyTimeframe = "2h";
+    private String strategyRisk = "Medium";
     private Runnable profitTimeframeAction = () -> { };
     private final JPanel scannerRows = new JPanel();
     private final JTextField itemSearch = new JTextField();
@@ -78,151 +79,131 @@ public class HeoaFlipsPanel extends PluginPanel
     public HeoaFlipsPanel()
     {
         super(false);
-        setLayout(new BorderLayout(8, 8));
-        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        setLayout(new BorderLayout(6, 6));
+        setBorder(BorderFactory.createEmptyBorder(7, 7, 7, 7));
         setPreferredSize(new Dimension(320, 650));
-
         JLabel heading = new JLabel("HEOA-FLIPS");
-        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 18f));
-
+        heading.setFont(heading.getFont().deriveFont(Font.BOLD, 17f));
         output.setEditable(false);
-        output.setLineWrap(true);
-        output.setWrapStyleWord(true);
-        output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-        output.setText("Public market observations will appear here.\n"
-            + "These are completed-trade observations, not live GE offers.");
-
         fillsOutput.setEditable(false);
-        fillsOutput.setLineWrap(true);
-        fillsOutput.setWrapStyleWord(true);
-        fillsOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-        fillsOutput.setText("No fills observed yet.\nThis journal records changes seen by this RuneLite client only.");
-
         offersOutput.setEditable(false);
-        offersOutput.setLineWrap(true);
-        offersOutput.setWrapStyleWord(true);
-        offersOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-        offersOutput.setText("No active GE offers detected.\nOffer reviews update from your live client state.");
-
         ownedOutput.setEditable(false);
-        ownedOutput.setLineWrap(true);
-        ownedOutput.setWrapStyleWord(true);
-        ownedOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-        ownedOutput.setText("Inventory and equipment holdings will appear here.\nBank holdings appear after the bank container is observed.");
-
-        riskRows.setLayout(new BoxLayout(riskRows, BoxLayout.Y_AXIS));
-        riskRows.add(new JLabel("No cost-basis downside alerts."));
-
         scannerRows.setLayout(new BoxLayout(scannerRows, BoxLayout.Y_AXIS));
-        scannerRows.setBorder(BorderFactory.createEmptyBorder(4, 2, 4, 2));
-        scannerRows.add(new JLabel("Enable market data to scan for opportunities."));
+        scannerRows.add(new JLabel("Waiting for fresh market prices..."));
+        riskRows.setLayout(new BoxLayout(riskRows, BoxLayout.Y_AXIS));
 
-        refreshButton.addActionListener(event -> refreshAction.run());
-
-        JPanel top = new JPanel(new BorderLayout(4, 6));
-        JPanel headingBlock = new JPanel();
-        headingBlock.setLayout(new BoxLayout(headingBlock, BoxLayout.Y_AXIS));
-        headingBlock.add(heading);
         JPanel profitBlock = new JPanel();
         profitBlock.setLayout(new BoxLayout(profitBlock, BoxLayout.Y_AXIS));
+        profitBlock.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
+            BorderFactory.createEmptyBorder(6, 7, 6, 7)));
         JLabel profitCaption = new JLabel("REALIZED PROFIT / LOSS");
         profitCaption.setFont(profitCaption.getFont().deriveFont(Font.BOLD, 10f));
-        periodProfitLabel.setFont(periodProfitLabel.getFont().deriveFont(Font.BOLD, 20f));
+        periodProfitLabel.setFont(periodProfitLabel.getFont().deriveFont(Font.BOLD, 21f));
         unrealizedLabel.setFont(unrealizedLabel.getFont().deriveFont(10f));
-        JPanel periodRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        periodRow.add(new JLabel("Period:"));
-        profitTimeframe.setSelectedItem("8 hours");
-        profitTimeframe.addActionListener(event -> profitTimeframeAction.run());
-        periodRow.add(profitTimeframe);
         profitBlock.add(profitCaption);
         profitBlock.add(periodProfitLabel);
         profitBlock.add(unrealizedLabel);
-        profitBlock.add(periodRow);
-        headingBlock.add(profitBlock);
-        top.add(headingBlock, BorderLayout.NORTH);
-        top.add(status, BorderLayout.CENTER);
-        top.add(refreshButton, BorderLayout.SOUTH);
 
-        JPanel scannerPanel = new JPanel(new BorderLayout(4, 4));
-        scannerPanel.setBorder(BorderFactory.createTitledBorder("MARKET SCANNER"));
-        JPanel scannerHeader = new JPanel();
-        scannerHeader.setLayout(new BoxLayout(scannerHeader, BoxLayout.Y_AXIS));
-        scannerHeader.add(scannerStatus);
-        itemSearch.setToolTipText("Search the full loaded item catalogue by name or exact item ID.");
-        itemSearch.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.add(heading);
+        header.add(Box.createVerticalStrut(5));
+        header.add(profitBlock);
+        header.add(Box.createVerticalStrut(5));
+        header.add(status);
+        header.add(refreshButton);
+        refreshButton.setAlignmentX(LEFT_ALIGNMENT);
+        refreshButton.addActionListener(event -> refreshAction.run());
+
+        itemSearch.setToolTipText("Search an item by name or exact item ID.");
+        itemSearch.setMaximumSize(new Dimension(Integer.MAX_VALUE, 27));
         itemSearch.getDocument().addDocumentListener(new DocumentListener()
         {
-            @Override
-            public void insertUpdate(DocumentEvent event) { applyScannerFilter(); }
-            @Override
-            public void removeUpdate(DocumentEvent event) { applyScannerFilter(); }
-            @Override
-            public void changedUpdate(DocumentEvent event) { applyScannerFilter(); }
+            @Override public void insertUpdate(DocumentEvent event) { applyScannerFilter(); }
+            @Override public void removeUpdate(DocumentEvent event) { applyScannerFilter(); }
+            @Override public void changedUpdate(DocumentEvent event) { applyScannerFilter(); }
         });
-        scannerHeader.add(Box.createVerticalStrut(4));
-        scannerHeader.add(itemSearch);
-        JPanel capitalControls = new JPanel(new GridLayout(0, 2, 3, 2));
-        bankrollInput.setToolTipText("Your available GP bankroll, numbers only or with commas.");
-        slotSelector.setSelectedItem(8);
-        riskSelector.setSelectedItem("Balanced");
-        JButton applyPlan = new JButton("Apply");
-        applyPlan.addActionListener(event -> applyCapitalSettings());
-        capitalControls.add(new JLabel("Bankroll GP"));
-        capitalControls.add(bankrollInput);
-        capitalControls.add(new JLabel("Slots"));
-        capitalControls.add(slotSelector);
-        capitalControls.add(new JLabel("Risk"));
-        capitalControls.add(riskSelector);
-        capitalControls.add(applyPlan);
-        capitalControls.add(new JLabel(""));
-        scannerHeader.add(capitalControls);
-        scannerPanel.add(scannerHeader, BorderLayout.NORTH);
-        scannerPanel.add(scannerRows, BorderLayout.CENTER);
 
-        JScrollPane scannerScroll = new JScrollPane(scannerPanel);
-        scannerScroll.setBorder(null);
-        scannerScroll.setPreferredSize(new Dimension(300, 360));
+        JPanel recommendationPanel = new JPanel(new BorderLayout(4, 4));
+        recommendationPanel.setBorder(BorderFactory.createTitledBorder("BEST CURRENT TRADES"));
+        JPanel recommendationHeader = new JPanel();
+        recommendationHeader.setLayout(new BoxLayout(recommendationHeader, BoxLayout.Y_AXIS));
+        recommendationHeader.add(scannerStatus);
+        recommendationHeader.add(itemSearch);
+        recommendationPanel.add(recommendationHeader, BorderLayout.NORTH);
+        recommendationPanel.add(scannerRows, BorderLayout.CENTER);
+        JScrollPane recommendationsScroll = new JScrollPane(recommendationPanel);
+        recommendationsScroll.setBorder(null);
+        recommendationsScroll.getVerticalScrollBar().setUnitIncrement(14);
 
-        JScrollPane marketScroll = new JScrollPane(output);
-        marketScroll.setBorder(BorderFactory.createTitledBorder("Public market feed"));
-        marketScroll.setPreferredSize(new Dimension(300, 170));
+        JPanel strategyPane = new JPanel();
+        strategyPane.setLayout(new BoxLayout(strategyPane, BoxLayout.Y_AXIS));
+        strategyPane.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createTitledBorder("AI SEARCH SETTINGS"),
+            BorderFactory.createEmptyBorder(3, 4, 4, 4)));
+        JPanel timeframeButtons = new JPanel(new GridLayout(1, 5, 3, 0));
+        String[] timeframes = {"5m", "30m", "2h", "8h", "24h"};
+        javax.swing.ButtonGroup timeframeGroup = new javax.swing.ButtonGroup();
+        for (String timeframe : timeframes)
+        {
+            javax.swing.JToggleButton button = new javax.swing.JToggleButton(timeframe);
+            button.setMargin(new java.awt.Insets(3, 2, 3, 2));
+            button.setFocusable(false);
+            button.setSelected(timeframe.equals(strategyTimeframe));
+            button.addActionListener(event ->
+            {
+                strategyTimeframe = timeframe;
+                updateStrategyButtonSelection(timeframeButtons, timeframe);
+                profitTimeframeAction.run();
+                applyScannerFilter();
+            });
+            timeframeGroup.add(button);
+            timeframeButtons.add(button);
+        }
+        JPanel riskButtons = new JPanel(new GridLayout(1, 3, 3, 0));
+        javax.swing.ButtonGroup riskGroup = new javax.swing.ButtonGroup();
+        String[] riskLevels = {"Low", "Medium", "High"};
+        for (String level : riskLevels)
+        {
+            javax.swing.JToggleButton button = new javax.swing.JToggleButton(level);
+            button.setMargin(new java.awt.Insets(3, 3, 3, 3));
+            button.setFocusable(false);
+            button.setSelected(level.equals(strategyRisk));
+            button.addActionListener(event ->
+            {
+                strategyRisk = level;
+                updateStrategyButtonSelection(riskButtons, level);
+                applyScannerFilter();
+            });
+            riskGroup.add(button);
+            riskButtons.add(button);
+        }
+        strategyPane.add(new JLabel("Trade window"));
+        strategyPane.add(timeframeButtons);
+        strategyPane.add(Box.createVerticalStrut(5));
+        strategyPane.add(new JLabel("Risk tolerance"));
+        strategyPane.add(riskButtons);
+        JLabel note = new JLabel("Targets guide ranking; fills and returns are not guaranteed.");
+        note.setFont(note.getFont().deriveFont(9f));
+        strategyPane.add(note);
 
-        JScrollPane fillsScroll = new JScrollPane(fillsOutput);
-        fillsScroll.setBorder(BorderFactory.createTitledBorder("Your observed GE fills (this session)"));
-        fillsScroll.setPreferredSize(new Dimension(300, 150));
+        JPanel main = new JPanel(new BorderLayout(5, 5));
+        main.add(header, BorderLayout.NORTH);
+        main.add(recommendationsScroll, BorderLayout.CENTER);
+        main.add(strategyPane, BorderLayout.SOUTH);
+        add(main, BorderLayout.CENTER);
+    }
 
-        JScrollPane offersScroll = new JScrollPane(offersOutput);
-        offersScroll.setBorder(BorderFactory.createTitledBorder("Your active GE offer reviews"));
-        offersScroll.setPreferredSize(new Dimension(300, 150));
-
-        JScrollPane riskScroll = new JScrollPane(riskRows);
-        riskScroll.setBorder(BorderFactory.createTitledBorder("POSITION RISK — REVIEW SELL OR HOLD"));
-        riskScroll.setPreferredSize(new Dimension(300, 150));
-
-        JScrollPane ownedScroll = new JScrollPane(ownedOutput);
-        ownedScroll.setBorder(BorderFactory.createTitledBorder("Your owned item review"));
-        ownedScroll.setPreferredSize(new Dimension(300, 190));
-
-        JPanel content = new JPanel();
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.add(scannerScroll);
-        content.add(Box.createVerticalStrut(8));
-        content.add(marketScroll);
-        content.add(Box.createVerticalStrut(8));
-        content.add(offersScroll);
-        content.add(Box.createVerticalStrut(8));
-        content.add(riskScroll);
-        content.add(Box.createVerticalStrut(8));
-        content.add(ownedScroll);
-        content.add(Box.createVerticalStrut(8));
-        content.add(fillsScroll);
-
-        JScrollPane pageScroll = new JScrollPane(content);
-        pageScroll.setBorder(null);
-        pageScroll.getVerticalScrollBar().setUnitIncrement(16);
-
-        add(top, BorderLayout.NORTH);
-        add(pageScroll, BorderLayout.CENTER);
+    private static void updateStrategyButtonSelection(JPanel buttons, String selected)
+    {
+        for (java.awt.Component component : buttons.getComponents())
+        {
+            if (component instanceof javax.swing.JToggleButton)
+            {
+                javax.swing.JToggleButton button = (javax.swing.JToggleButton) component;
+                button.setSelected(button.getText().equals(selected));
+            }
+        }
     }
 
     public void setItemIconProvider(IntFunction<BufferedImage> provider)
@@ -254,15 +235,20 @@ public class HeoaFlipsPanel extends PluginPanel
 
     public long getProfitTimeframeMillis()
     {
-        String selected = (String) profitTimeframe.getSelectedItem();
-        if ("5 min".equals(selected)) return TimeUnit.MINUTES.toMillis(5);
-        if ("30 min".equals(selected)) return TimeUnit.MINUTES.toMillis(30);
-        if ("2 hours".equals(selected)) return TimeUnit.HOURS.toMillis(2);
-        if ("24 hours".equals(selected)) return TimeUnit.HOURS.toMillis(24);
-        if ("7 days".equals(selected)) return TimeUnit.DAYS.toMillis(7);
-        if ("All time".equals(selected)) return 0L;
-        return TimeUnit.HOURS.toMillis(8);
+        return getStrategyTimeframeMillis();
     }
+
+    public long getStrategyTimeframeMillis()
+    {
+        if ("5m".equals(strategyTimeframe)) return TimeUnit.MINUTES.toMillis(5);
+        if ("30m".equals(strategyTimeframe)) return TimeUnit.MINUTES.toMillis(30);
+        if ("8h".equals(strategyTimeframe)) return TimeUnit.HOURS.toMillis(8);
+        if ("24h".equals(strategyTimeframe)) return TimeUnit.HOURS.toMillis(24);
+        return TimeUnit.HOURS.toMillis(2);
+    }
+
+    public String getStrategyTimeframeLabel() { return strategyTimeframe; }
+    public String getStrategyRisk() { return strategyRisk; }
 
     public void showProfitLoss(ProfitLossTracker.Snapshot snapshot, boolean marketPricesAvailable)
     {
