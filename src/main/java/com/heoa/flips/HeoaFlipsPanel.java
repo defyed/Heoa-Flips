@@ -53,6 +53,9 @@ public class HeoaFlipsPanel extends PluginPanel
     private String strategyTimeframe = "2h";
     private String strategyRisk = "Medium";
     private Runnable profitTimeframeAction = () -> { };
+    private java.util.function.BiConsumer<String, String> strategySettingsAction = (timeframe, risk) -> { };
+    private JPanel timeframeButtons;
+    private JPanel riskButtons;
     private final JPanel scannerRows = new JPanel();
     private final JTextField itemSearch = new JTextField();
     private final JTextField bankrollInput = new JTextField("1,000,000,000", 12);
@@ -146,7 +149,7 @@ public class HeoaFlipsPanel extends PluginPanel
         strategyPane.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createTitledBorder("AI SEARCH SETTINGS"),
             BorderFactory.createEmptyBorder(3, 4, 4, 4)));
-        JPanel timeframeButtons = new JPanel(new GridLayout(1, 5, 3, 0));
+        timeframeButtons = new JPanel(new GridLayout(1, 5, 3, 0));
         String[] timeframes = {"5m", "30m", "2h", "8h", "24h"};
         javax.swing.ButtonGroup timeframeGroup = new javax.swing.ButtonGroup();
         for (String timeframe : timeframes)
@@ -159,13 +162,14 @@ public class HeoaFlipsPanel extends PluginPanel
             {
                 strategyTimeframe = timeframe;
                 updateStrategyButtonSelection(timeframeButtons, timeframe);
+                strategySettingsAction.accept(strategyTimeframe, strategyRisk);
                 profitTimeframeAction.run();
                 applyScannerFilter();
             });
             timeframeGroup.add(button);
             timeframeButtons.add(button);
         }
-        JPanel riskButtons = new JPanel(new GridLayout(1, 3, 3, 0));
+        riskButtons = new JPanel(new GridLayout(1, 3, 3, 0));
         javax.swing.ButtonGroup riskGroup = new javax.swing.ButtonGroup();
         String[] riskLevels = {"Low", "Medium", "High"};
         for (String level : riskLevels)
@@ -178,6 +182,7 @@ public class HeoaFlipsPanel extends PluginPanel
             {
                 strategyRisk = level;
                 updateStrategyButtonSelection(riskButtons, level);
+                strategySettingsAction.accept(strategyTimeframe, strategyRisk);
                 applyScannerFilter();
             });
             riskGroup.add(button);
@@ -236,6 +241,26 @@ public class HeoaFlipsPanel extends PluginPanel
     public void setProfitTimeframeAction(Runnable action)
     {
         this.profitTimeframeAction = action == null ? () -> { } : action;
+    }
+
+    public void setStrategySettingsAction(java.util.function.BiConsumer<String, String> action)
+    {
+        strategySettingsAction = action == null ? (timeframe, risk) -> { } : action;
+    }
+
+    public void setStrategySettings(String timeframe, String risk)
+    {
+        if (timeframe != null && java.util.Arrays.asList("5m", "30m", "2h", "8h", "24h").contains(timeframe))
+        {
+            strategyTimeframe = timeframe;
+            updateStrategyButtonSelection(timeframeButtons, timeframe);
+        }
+        if (risk != null && java.util.Arrays.asList("Low", "Medium", "High").contains(risk))
+        {
+            strategyRisk = risk;
+            updateStrategyButtonSelection(riskButtons, risk);
+        }
+        applyScannerFilter();
     }
 
     public long getProfitTimeframeMillis()
