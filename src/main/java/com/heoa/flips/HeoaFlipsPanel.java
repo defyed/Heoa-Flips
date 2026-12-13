@@ -50,7 +50,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JLabel scannerStatus = new JLabel("Waiting for market data...");
     private final JLabel periodProfitLabel = new JLabel("— GP");
     private final JLabel unrealizedLabel = new JLabel("Unrealized: awaiting tracked purchases");
-    private final JComboBox<String> profitTimeframe = new JComboBox<>(new String[]{"1 hour", "4 hours", "8 hours", "24 hours", "7 days", "All time"});
+    private final JComboBox<String> profitTimeframe = new JComboBox<>(new String[]{"5 min", "30 min", "2 hours", "8 hours", "24 hours", "7 days", "All time"});
     private Runnable profitTimeframeAction = () -> { };
     private final JPanel scannerRows = new JPanel();
     private final JTextField itemSearch = new JTextField();
@@ -255,8 +255,9 @@ public class HeoaFlipsPanel extends PluginPanel
     public long getProfitTimeframeMillis()
     {
         String selected = (String) profitTimeframe.getSelectedItem();
-        if ("1 hour".equals(selected)) return TimeUnit.HOURS.toMillis(1);
-        if ("4 hours".equals(selected)) return TimeUnit.HOURS.toMillis(4);
+        if ("5 min".equals(selected)) return TimeUnit.MINUTES.toMillis(5);
+        if ("30 min".equals(selected)) return TimeUnit.MINUTES.toMillis(30);
+        if ("2 hours".equals(selected)) return TimeUnit.HOURS.toMillis(2);
         if ("24 hours".equals(selected)) return TimeUnit.HOURS.toMillis(24);
         if ("7 days".equals(selected)) return TimeUnit.DAYS.toMillis(7);
         if ("All time".equals(selected)) return 0L;
