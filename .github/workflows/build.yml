@@ -19,12 +19,14 @@ jobs:
           java-version: '17'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-      - name: Compile, test, and package Java 11-compatible plugin
-        run: gradle clean build
-      - name: Upload test plugin JAR
+      - name: Compile, test, and package local RuneLite test bundle
+        run: gradle clean build testPluginJar
+      - name: Upload RuneLite test bundle
         uses: actions/upload-artifact@v4
         with:
-          name: heoa-flips-plugin
-          path: build/libs/*.jar
+          name: heoa-flips-runeLite-test
+          path: |
+            build/libs/heoa-flips-test.jar
+            Run-Heoa-Flips-Test.bat
           if-no-files-found: error
           retention-days: 14
