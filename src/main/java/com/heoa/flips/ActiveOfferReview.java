@@ -1,0 +1,37 @@
+package com.heoa.flips;
+
+/** Read-only snapshot of one active user's Grand Exchange offer and its review. */
+public final class ActiveOfferReview
+{
+    private final int slot;
+    private final int itemId;
+    private final String itemName;
+    private final OfferAdvisor.Side side;
+    private final long offerPrice;
+    private final int totalQuantity;
+    private final int filledQuantity;
+    private final OfferAdvisor.Advice advice;
+
+    public ActiveOfferReview(int slot, int itemId, String itemName, OfferAdvisor.Side side,
+                             long offerPrice, int totalQuantity, int filledQuantity,
+                             OfferAdvisor.Advice advice)
+    {
+        this.slot = slot;
+        this.itemId = itemId;
+        this.itemName = itemName == null ? "Item " + itemId : itemName;
+        this.side = side;
+        this.offerPrice = offerPrice;
+        this.totalQuantity = totalQuantity;
+        this.filledQuantity = filledQuantity;
+        this.advice = advice;
+    }
+
+    public int getSlot() { return slot; }
+    public int getItemId() { return itemId; }
+    public String getItemName() { return itemName; }
+    public OfferAdvisor.Side getSide() { return side; }
+    public long getOfferPrice() { return offerPrice; }
+    public int getTotalQuantity() { return totalQuantity; }
+    public int getFilledQuantity() { return filledQuantity; }
+    public OfferAdvisor.Advice getAdvice() { return advice; }
+}
