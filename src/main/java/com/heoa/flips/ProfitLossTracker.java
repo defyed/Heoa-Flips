@@ -4,6 +4,14 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.Map;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Properties;
 
 /**
  * FIFO profit/loss ledger based only on fills observed by this client.
@@ -181,6 +189,115 @@ public final class ProfitLossTracker
         public int getItemId() { return itemId; }
         public int getQuantity() { return quantity; }
         public long getTotalCostGp() { return totalCostGp; }
+    }
+
+
+    /** Saves the local ledger atomically so a crash cannot leave a half-written file. */
+    public synchronized void saveTo(File file) throws IOException
+    {
+        if (file == null) throw new IOException("Ledger path is missing");
+        Path target = file.toPath();
+        Path parent = target.getParent();
+        if (parent != null) Files.createDirectories(parent);
+        Properties properties = new Properties();
+        properties.setProperty("version", "1");
+        properties.setProperty("lastUpdatedAtMillis", Long.toString(lastUpdatedAtMillis));
+        properties.setProperty("lot.count", Integer.toString(openLots.size()));
+        int index = 0;
+        for (Lot lot : openLots)
+        {
+            String prefix = "lot." + index++ + ".";
+            properties.setProperty(prefix + "itemId", Integer.toString(lot.itemId));
+            properties.setProperty(prefix + "quantity", Integer.toString(lot.quantity));
+            properties.setProperty(prefix + "costGp", Long.toString(lot.totalCostGp));
+            properties.setProperty(prefix + "observedAtMillis", Long.toString(lot.observedAtMillis));
+        }
+        properties.setProperty("realized.count", Integer.toString(realizedEntries.size()));
+        index = 0;
+        for (RealizedEntry entry : realizedEntries)
+        {
+            String prefix = "realized." + index++ + ".";
+            properties.setProperty(prefix + "profitGp", Long.toString(entry.profitGp));
+            properties.setProperty(prefix + "observedAtMillis", Long.toString(entry.observedAtMillis));
+        }
+        Path temp = Files.createTempFile(parent == null ? target.toAbsolutePath().getParent() : parent,
+            "heoa-ledger-", ".tmp");
+        try
+        {
+            try (FileOutputStream output = new FileOutputStream(temp.toFile()))
+            {
+                properties.store(output, "Heoa-Flips local trade ledger; do not share this file");
+                output.getFD().sync();
+            }
+            try
+            {
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            }
+            catch (java.nio.file.AtomicMoveNotSupportedException ex)
+            {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        finally
+        {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    /** Loads a complete validated ledger. A corrupt file leaves current data untouched. */
+    public synchronized boolean loadFrom(File file) throws IOException
+    {
+        if (file == null || !file.isFile()) return false;
+        Properties properties = new Properties();
+        try (FileInputStream input = new FileInputStream(file))
+        {
+            properties.load(input);
+        }
+        if (!"1".equals(properties.getProperty("version"))) return false;
+        Deque<Lot> loadedLots = new ArrayDeque<>();
+        Deque<RealizedEntry> loadedRealized = new ArrayDeque<>();
+        try
+        {
+            int lotCount = parseCount(properties, "lot.count", 100000);
+            for (int i = 0; i < lotCount; i++)
+            {
+                String prefix = "lot." + i + ".";
+                int itemId = Integer.parseInt(properties.getProperty(prefix + "itemId"));
+                int quantity = Integer.parseInt(properties.getProperty(prefix + "quantity"));
+                long cost = Long.parseLong(properties.getProperty(prefix + "costGp"));
+                long observed = Long.parseLong(properties.getProperty(prefix + "observedAtMillis"));
+                if (itemId <= 0 || quantity <= 0 || cost <= 0 || observed < 0) return false;
+                loadedLots.addLast(new Lot(itemId, quantity, cost, observed));
+            }
+            int realizedCount = parseCount(properties, "realized.count", MAX_REALIZED_ENTRIES);
+            for (int i = 0; i < realizedCount; i++)
+            {
+                String prefix = "realized." + i + ".";
+                long profit = Long.parseLong(properties.getProperty(prefix + "profitGp"));
+                long observed = Long.parseLong(properties.getProperty(prefix + "observedAtMillis"));
+                if (observed < 0) return false;
+                loadedRealized.addLast(new RealizedEntry(profit, observed));
+            }
+            long updated = Long.parseLong(properties.getProperty("lastUpdatedAtMillis", "0"));
+            if (updated < 0) return false;
+            openLots.clear();
+            openLots.addAll(loadedLots);
+            realizedEntries.clear();
+            realizedEntries.addAll(loadedRealized);
+            lastUpdatedAtMillis = updated;
+            return true;
+        }
+        catch (RuntimeException ex)
+        {
+            return false;
+        }
+    }
+
+    private static int parseCount(Properties properties, String key, int maximum)
+    {
+        int count = Integer.parseInt(properties.getProperty(key));
+        if (count < 0 || count > maximum) throw new IllegalArgumentException("Invalid ledger count");
+        return count;
     }
 
     public synchronized void clear()
