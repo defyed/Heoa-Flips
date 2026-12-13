@@ -28,7 +28,7 @@ public class BuyLimitTrackerTest
     public void laterPurchasesDoNotRestartTheFourHourWindow()
     {
         BuyLimitTracker tracker = new BuyLimitTracker();
-        long start = 10_000L;
+        long start = FOUR_HOURS + 10_000L;
         tracker.startTracking(start - FOUR_HOURS);
         tracker.record(4151, 30L, start);
         tracker.record(4151, 20L, start + 60L * 60L * 1000L);
@@ -42,7 +42,7 @@ public class BuyLimitTrackerTest
     public void pendingBuyOffersReduceTheRemainingAllowance()
     {
         BuyLimitTracker tracker = new BuyLimitTracker();
-        long now = 20_000L;
+        long now = FOUR_HOURS + 20_000L;
         tracker.startTracking(now - FOUR_HOURS);
         tracker.record(4151, 25L, now - 60_000L);
         assertEquals(55L, tracker.getRemainingAllowance(100, 4151, 20L, now));
