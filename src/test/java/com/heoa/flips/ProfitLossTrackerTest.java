@@ -72,7 +72,7 @@ public class ProfitLossTrackerTest
 
         ProfitLossTracker.Snapshot snapshot = tracker.snapshot(2000L, 60000L, prices);
         assertEquals(15L, snapshot.getTrackedQuantity());
-        assertEquals(10000L, snapshot.getUnrealizedNetGp() + 0L + 0L); // 1,760 + (-1,180) is 580
+        assertEquals(580L, snapshot.getUnrealizedNetGp());
     }
 
     @Test
