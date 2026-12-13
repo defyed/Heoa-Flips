@@ -89,7 +89,7 @@ public class HeoaFlipsPanel extends PluginPanel
         ownedOutput.setLineWrap(true);
         ownedOutput.setWrapStyleWord(true);
         ownedOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-        ownedOutput.setText("Inventory and equipment holdings will appear here.\\nBank holdings appear after the bank container is observed.");
+        ownedOutput.setText("Inventory and equipment holdings will appear here.\nBank holdings appear after the bank container is observed.");
 
         scannerRows.setLayout(new BoxLayout(scannerRows, BoxLayout.Y_AXIS));
         scannerRows.setBorder(BorderFactory.createEmptyBorder(4, 2, 4, 2));
@@ -557,11 +557,11 @@ public class HeoaFlipsPanel extends PluginPanel
         if (bankSnapshotLoaded && bankSnapshotAtMillis > 0L)
         {
             long ageMinutes = Math.max(0L, (System.currentTimeMillis() - bankSnapshotAtMillis) / 60000L);
-            text.append("Last bank snapshot: ").append(ageMinutes).append("m ago\\n");
+            text.append("Last bank snapshot: ").append(ageMinutes).append("m ago\n");
         }
         else
         {
-            text.append("Bank snapshot: not observed yet (open bank to load holdings).\\n");
+            text.append("Bank snapshot: not observed yet (open bank to load holdings).\n");
         }
 
         if (safeItems.isEmpty())
@@ -574,21 +574,21 @@ public class HeoaFlipsPanel extends PluginPanel
             for (int i = 0; i < count; i++)
             {
                 OwnedItemReview item = safeItems.get(i);
-                text.append(item.getItemName()).append(" x").append(item.getQuantity()).append("\\n")
+                text.append(item.getItemName()).append(" x").append(item.getQuantity()).append("\n")
                     .append("  Sell ref: ").append(item.getSellReferencePrice() == null
                         ? "no fresh data" : formatPrice(item.getSellReferencePrice()))
                     .append(" | est. net total: ").append(item.getEstimatedNetValue() == null
                         ? "unavailable" : formatPrice(item.getEstimatedNetValue()))
                     .append(" | age: ").append(item.getDataAgeSeconds() == Long.MAX_VALUE
-                        ? "unknown" : formatAge(item.getDataAgeSeconds())).append("\\n");
+                        ? "unknown" : formatAge(item.getDataAgeSeconds())).append("\n");
             }
             if (safeItems.size() > count)
             {
                 text.append("Showing ").append(count).append(" of ").append(safeItems.size())
-                    .append(" tracked item types.\\n");
+                    .append(" tracked item types.\n");
             }
         }
-        text.append("\\nValues are rough liquidation estimates after GE tax, not profit or guaranteed sale proceeds.");
+        text.append("\nValues are rough liquidation estimates after GE tax, not profit or guaranteed sale proceeds.");
         final String rendered = text.toString();
         SwingUtilities.invokeLater(() ->
         {
