@@ -66,6 +66,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private JPanel timeframeButtons;
     private JPanel riskButtons;
     private final JPanel scannerRows = new JPanel();
+    private final JPanel slotRotationRows = new JPanel();
     private final JTextField itemSearch = new JTextField();
     private final JTextField bankrollInput = new JTextField("1,000,000,000", 12);
     private final JComboBox<Integer> slotSelector = new JComboBox<>(new Integer[]{4, 6, 8});
@@ -81,6 +82,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private final JTextArea output = new JTextArea();
     private final JTextArea fillsOutput = new JTextArea();
     private final JTextArea offersOutput = new JTextArea();
+    private volatile List<ActiveOfferReview> latestActiveOffers = Collections.emptyList();
     private final JTextArea ownedOutput = new JTextArea();
     private final JPanel riskRows = new JPanel();
     private IntConsumer ignoreRiskAction = itemId -> { };
@@ -104,6 +106,8 @@ public class HeoaFlipsPanel extends PluginPanel
         ownedOutput.setEditable(false);
         scannerRows.setLayout(new BoxLayout(scannerRows, BoxLayout.Y_AXIS));
         scannerRows.add(new JLabel("Waiting for fresh market prices..."));
+        slotRotationRows.setLayout(new BoxLayout(slotRotationRows, BoxLayout.Y_AXIS));
+        slotRotationRows.add(new JLabel("Waiting for live GE slot review..."));
         riskRows.setLayout(new BoxLayout(riskRows, BoxLayout.Y_AXIS));
 
         JPanel profitBlock = new JPanel();
@@ -150,7 +154,12 @@ public class HeoaFlipsPanel extends PluginPanel
         recommendationHeader.add(capitalStatus);
         recommendationHeader.add(itemSearch);
         recommendationPanel.add(recommendationHeader, BorderLayout.NORTH);
-        recommendationPanel.add(scannerRows, BorderLayout.CENTER);
+        JPanel scannerContent = new JPanel();
+        scannerContent.setLayout(new BoxLayout(scannerContent, BoxLayout.Y_AXIS));
+        slotRotationRows.setBorder(BorderFactory.createTitledBorder("GE SLOT ROTATION WATCH"));
+        scannerContent.add(slotRotationRows);
+        scannerContent.add(scannerRows);
+        recommendationPanel.add(scannerContent, BorderLayout.CENTER);
         riskRows.add(new JLabel("No open-position loss alerts."));
         JScrollPane riskScroll = new JScrollPane(riskRows);
         riskScroll.setBorder(BorderFactory.createTitledBorder("OPEN POSITION EXIT ALERTS"));
@@ -591,6 +600,7 @@ public class HeoaFlipsPanel extends PluginPanel
             latestTrendSignals = safeTrendSignals;
             scannerStatus.setText(opportunities.size() + " items with two fresh price sides • horizon trend filters applied");
             renderOpportunities(opportunities);
+            renderSlotRotation(latestActiveOffers);
             output.setText(renderedFeed);
             output.setCaretPosition(0);
         });
@@ -864,6 +874,166 @@ public class HeoaFlipsPanel extends PluginPanel
         scannerRows.repaint();
     }
 
+    /**
+     * Compares full GE slots against newly scanned opportunities. This is a
+     * human-reviewed rotation suggestion only; it never cancels or submits offers.
+     */
+    private void renderSlotRotation(List<ActiveOfferReview> activeOffers)
+    {
+        slotRotationRows.removeAll();
+        List<ActiveOfferReview> safeOffers = activeOffers == null
+            ? Collections.emptyList() : activeOffers;
+        if (availableGeSlots > 0)
+        {
+            slotRotationRows.add(new JLabel(availableGeSlots
+                + " GE slot(s) currently free. No replacement is needed to open a slot."));
+            slotRotationRows.revalidate();
+            slotRotationRows.repaint();
+            return;
+        }
+
+        Opportunity bestReplacement = null;
+        long bestReplacementGpPerHour = 0L;
+        for (Opportunity candidate : latestOpportunities)
+        {
+            if (!isRotationCandidate(candidate)) continue;
+            long estimate = estimateHourlyGp(candidate);
+            if (estimate > bestReplacementGpPerHour)
+            {
+                bestReplacement = candidate;
+                bestReplacementGpPerHour = estimate;
+            }
+        }
+
+        if (safeOffers.isEmpty())
+        {
+            slotRotationRows.add(new JLabel("All slots appear occupied, but no active offers were readable yet."));
+        }
+        else if (bestReplacement == null)
+        {
+            slotRotationRows.add(new JLabel("All slots are occupied. No fresh, buy-limit-aware replacement has enough volume evidence yet."));
+        }
+        else
+        {
+            int suggestions = 0;
+            for (ActiveOfferReview offer : safeOffers)
+            {
+                if (offer.getSide() != OfferAdvisor.Side.BUY
+                    || offer.getItemId() == bestReplacement.itemId
+                    || !isSlowBuyOffer(offer))
+                {
+                    continue;
+                }
+                long currentEstimate = estimateForItem(offer.getItemId());
+                if (currentEstimate > 0L
+                    && bestReplacementGpPerHour < currentEstimate + Math.max(100_000L, currentEstimate / 4L))
+                {
+                    continue;
+                }
+
+                JPanel suggestion = new JPanel();
+                suggestion.setLayout(new BoxLayout(suggestion, BoxLayout.Y_AXIS));
+                suggestion.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createEtchedBorder(),
+                    BorderFactory.createEmptyBorder(4, 5, 4, 5)));
+                JLabel current = itemNameLabel(offer.getItemId(),
+                    "Review slot " + (offer.getSlot() + 1) + ": " + offer.getItemName());
+                current.setFont(current.getFont().deriveFont(Font.BOLD, 11f));
+                suggestion.add(current);
+                suggestion.add(new JLabel("Current buy offer: " + offer.getAdvice().getExplanation()));
+                JLabel replacement = itemNameLabel(bestReplacement.itemId,
+                    "Possible replacement: " + bestReplacement.name);
+                replacement.setFont(replacement.getFont().deriveFont(Font.BOLD, 11f));
+                suggestion.add(replacement);
+                suggestion.add(new JLabel("Volume-based estimate: "
+                    + formatSignedGp(bestReplacementGpPerHour) + "/hr (not a fill prediction)"));
+                if (currentEstimate > 0L)
+                {
+                    suggestion.add(new JLabel("Current item's comparable estimate: "
+                        + formatSignedGp(currentEstimate) + "/hr"));
+                }
+                suggestion.add(new JLabel("Only consider switching after checking the live offer and any partial fills."));
+                JButton select = new JButton("Select replacement trade");
+                select.setToolTipText("Selects the replacement for quick-entry; it does not cancel the current offer.");
+                select.addActionListener(event ->
+                {
+                    Integer limit = latestRemainingLimits.get(bestReplacement.itemId);
+                    Integer sizingLimit = buyLimitHistoryReady ? limit : bestReplacement.buyLimit;
+                    CapitalPlanner.Risk risk = "Low".equals(strategyRisk) ? CapitalPlanner.Risk.LOW
+                        : "High".equals(strategyRisk) ? CapitalPlanner.Risk.AGGRESSIVE : CapitalPlanner.Risk.BALANCED;
+                    CapitalPlanner.Plan plan = sizingLimit != null && sizingLimit > 0
+                        ? CapitalPlanner.plan(availableCapitalGp, 1, risk,
+                            bestReplacement.buyPrice, sizingLimit) : null;
+                    long quantity = plan == null ? 0L : plan.getQuantity();
+                    if (quantity > 0L)
+                    {
+                        quickSetAction.accept(new QuickSetTrade(bestReplacement.itemId,
+                            bestReplacement.name, bestReplacement.buyPrice, bestReplacement.sellPrice,
+                            quantity, Instant.now().getEpochSecond()));
+                        status.setText("Replacement selected. Review/cancel the old GE offer yourself before creating the new one.");
+                    }
+                });
+                suggestion.add(select);
+                suggestion.setAlignmentX(LEFT_ALIGNMENT);
+                slotRotationRows.add(suggestion);
+                slotRotationRows.add(Box.createVerticalStrut(4));
+                suggestions++;
+            }
+            if (suggestions == 0)
+            {
+                slotRotationRows.add(new JLabel("All 8 slots are occupied, but none of the current buy offers has a clear, evidence-backed replacement advantage."));
+                slotRotationRows.add(new JLabel("The scanner continues refreshing in the background; no offer will be changed automatically."));
+            }
+        }
+        slotRotationRows.revalidate();
+        slotRotationRows.repaint();
+    }
+
+    private boolean isRotationCandidate(Opportunity candidate)
+    {
+        if (candidate == null || candidate.netPerItem <= 0L
+            || candidate.ageSeconds > 180L) return false;
+        for (ActiveOfferReview offer : latestActiveOffers)
+        {
+            if (offer.getItemId() == candidate.itemId) return false;
+        }
+        return estimateHourlyGp(candidate) > 0L;
+    }
+
+    private boolean isSlowBuyOffer(ActiveOfferReview offer)
+    {
+        OfferAdvisor.Action action = offer.getAdvice() == null
+            ? OfferAdvisor.Action.CHECK_INPUT : offer.getAdvice().getAction();
+        return action == OfferAdvisor.Action.BUY_PRICE_BELOW_RECENT_RANGE
+            || action == OfferAdvisor.Action.WAIT_FOR_FRESH_DATA;
+    }
+
+    private long estimateForItem(int itemId)
+    {
+        for (Opportunity opportunity : latestOpportunities)
+        {
+            if (opportunity.itemId == itemId) return estimateHourlyGp(opportunity);
+        }
+        return 0L;
+    }
+
+    private long estimateHourlyGp(Opportunity opportunity)
+    {
+        Integer remaining = latestRemainingLimits.get(opportunity.itemId);
+        Integer sizingLimit = buyLimitHistoryReady ? remaining : opportunity.buyLimit;
+        CapitalPlanner.Risk risk = "Low".equals(strategyRisk) ? CapitalPlanner.Risk.LOW
+            : "High".equals(strategyRisk) ? CapitalPlanner.Risk.AGGRESSIVE : CapitalPlanner.Risk.BALANCED;
+        CapitalPlanner.Plan plan = sizingLimit != null && sizingLimit > 0
+            ? CapitalPlanner.plan(availableCapitalGp, Math.max(1, availableGeSlots), risk,
+                opportunity.buyPrice, sizingLimit) : null;
+        long plannedQuantity = plan == null ? 0L : plan.getQuantity();
+        long perHourLimit = sizingLimit == null ? 0L : Math.max(1L, (sizingLimit.longValue() + 3L) / 4L);
+        HourlyOpportunityEstimator.Estimate estimate = HourlyOpportunityEstimator.estimate(
+            opportunity.netPerItem, plannedQuantity, opportunity.hourlyVolume,
+            Instant.now().getEpochSecond(), strategyRisk, perHourLimit);
+        return estimate.isAvailable() ? estimate.getEstimatedNetGp() : 0L;
+    }
+
     private void applyCapitalSettings()
     {
         try
@@ -960,6 +1130,8 @@ public class HeoaFlipsPanel extends PluginPanel
     public void showActiveOffers(List<ActiveOfferReview> offers)
     {
         List<ActiveOfferReview> safeOffers = offers == null ? Collections.emptyList() : offers;
+        latestActiveOffers = Collections.unmodifiableList(new ArrayList<>(safeOffers));
+        SwingUtilities.invokeLater(() -> renderSlotRotation(latestActiveOffers));
         StringBuilder text = new StringBuilder();
         if (safeOffers.isEmpty())
         {
