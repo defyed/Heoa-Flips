@@ -28,7 +28,7 @@ Heoa-Flips is an unofficial Old School RuneScape companion. It is not affiliated
 - Scanner search looks through the loaded item catalogue by name or exact item ID, including items that are not currently ranked as opportunities.
 - Catalogue results show item ID, membership status, buy limit, and only price sides that pass the freshness check; a flip estimate appears only when both sides are fresh.
 - Catalogue search shows up to 30 matching items at a time.
-- Each catalogue result can request the OSRS Wiki v2 seven-day time series and display timestamped average high/low prices plus traded volumes. Historical points are fetched on demand, not polled every minute.
+- Each catalogue result can request the OSRS Wiki v2 historical time series and display a local price-and-volume chart for the selected lookback. Historical points are fetched on demand, not polled every minute.
 - The market client also retrieves the market-wide five-minute aggregate feed in one request per refresh cycle; repeated observations for the same five-minute bucket are deduplicated.
 - A conservative local activity detector compares each item's newest five-minute volume bucket with its prior observed buckets and flags unusually heavy sell-side activity, buy-side activity, or balanced unusual volume. It waits for a baseline and does not claim that volume alone predicts price direction.
 - Active GE offers are reviewed from the RuneLite client on game ticks, with the display refreshed about once per second. Reviews compare the player's offer price with fresh completed-trade references and warn about stale data, unusually high/low prices, and sell pressure. They never change an offer.
@@ -49,7 +49,7 @@ This is an early development build. It has not yet been tested inside the user's
 
 ## Planned capabilities
 
-1. Historical item detail and price/volume charts.
+1. Add interactive chart range controls and richer historical item detail.
 2. Timestamp-aware price and volume ingestion with source health checks.
 3. Local historical observation store and charts.
 4. Net-margin calculations including GE tax and buy limits.
@@ -83,7 +83,7 @@ The RuneLite integration is a read-only research companion. It must not automate
 
 ## Development and verification
 
-Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
+Build requirements follow the official RuneLite example-plugin structure and Java 11 compatibility. The CI runner uses Java 17 to run modern Gradle, while javac emits Java 11-compatible bytecode. Successful builds package a test plugin JAR as a downloadable GitHub Actions artifact; the JAR is not yet a one-click RuneLite installation. Before public release, the implementation must be checked against current RuneLite Plugin Hub rules and Jagex third-party client guidelines.
 
 No profit claims are made. Recommendations must be evaluated in paper-trading mode against actual outcomes before being treated as actionable.
 
