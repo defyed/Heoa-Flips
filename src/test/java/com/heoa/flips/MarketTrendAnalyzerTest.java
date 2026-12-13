@@ -74,4 +74,32 @@ public class MarketTrendAnalyzerTest
         analyzer.clear();
         assertFalse(analyzer.getSignal(4151, "2h").hasData());
     }
+
+    @Test
+    public void historicalSeriesSeedsHourlyAndFiveMinuteWindows()
+    {
+        MarketTrendAnalyzer analyzer = new MarketTrendAnalyzer();
+        java.util.List<MarketHistoryPoint> hourly = new java.util.ArrayList<>();
+        for (int i = 0; i < 48; i++)
+        {
+            String price = i < 24 ? "100" : "103";
+            hourly.add(new MarketHistoryPoint((i + 1L) * 3600L,
+                new BigDecimal(price), new BigDecimal(price), 30L, 10L));
+        }
+        analyzer.seedHourlyHistory(4151, hourly);
+        assertEquals(MarketTrendAnalyzer.Level.HEAVY_BUY_ACTIVITY,
+            analyzer.getSignal(4151, "24h").getLevel());
+
+        java.util.List<MarketHistoryPoint> fiveMinute = new java.util.ArrayList<>();
+        for (int i = 0; i < 12; i++)
+        {
+            String price = i < 6 ? "100" : "103";
+            fiveMinute.add(new MarketHistoryPoint((i + 1L) * 300L,
+                new BigDecimal(price), new BigDecimal(price), 30L, 10L));
+        }
+        analyzer.seedFiveMinuteHistory(4151, fiveMinute);
+        assertEquals(MarketTrendAnalyzer.Level.HEAVY_BUY_ACTIVITY,
+            analyzer.getSignal(4151, "30m").getLevel());
+    }
+
 }
