@@ -50,6 +50,7 @@ public class HeoaFlipsPanel extends PluginPanel
     private volatile Map<Integer, MarketActivityAnalyzer.Signal> latestActivitySignals = Collections.emptyMap();
     private final JTextArea output = new JTextArea();
     private final JTextArea fillsOutput = new JTextArea();
+    private final JTextArea offersOutput = new JTextArea();
     private final JButton refreshButton = new JButton("Refresh market data");
     private Runnable refreshAction = () -> { };
     private BiConsumer<Integer, String> historyAction = (itemId, lookback) -> { };
@@ -76,6 +77,12 @@ public class HeoaFlipsPanel extends PluginPanel
         fillsOutput.setWrapStyleWord(true);
         fillsOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
         fillsOutput.setText("No fills observed yet.\nThis journal records changes seen by this RuneLite client only.");
+
+        offersOutput.setEditable(false);
+        offersOutput.setLineWrap(true);
+        offersOutput.setWrapStyleWord(true);
+        offersOutput.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
+        offersOutput.setText("No active GE offers detected.\\nOffer reviews update from your live client state.");
 
         scannerRows.setLayout(new BoxLayout(scannerRows, BoxLayout.Y_AXIS));
         scannerRows.setBorder(BorderFactory.createEmptyBorder(4, 2, 4, 2));
@@ -121,11 +128,17 @@ public class HeoaFlipsPanel extends PluginPanel
         fillsScroll.setBorder(BorderFactory.createTitledBorder("Your observed GE fills (this session)"));
         fillsScroll.setPreferredSize(new Dimension(300, 150));
 
+        JScrollPane offersScroll = new JScrollPane(offersOutput);
+        offersScroll.setBorder(BorderFactory.createTitledBorder("Your active GE offer reviews"));
+        offersScroll.setPreferredSize(new Dimension(300, 150));
+
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.add(scannerScroll);
         content.add(Box.createVerticalStrut(8));
         content.add(marketScroll);
+        content.add(Box.createVerticalStrut(8));
+        content.add(offersScroll);
         content.add(Box.createVerticalStrut(8));
         content.add(fillsScroll);
 
@@ -521,6 +534,37 @@ public class HeoaFlipsPanel extends PluginPanel
         {
             status.setText("Clipboard is unavailable. Please enter the displayed value manually.");
         }
+    }
+
+    public void showActiveOffers(List<ActiveOfferReview> offers)
+    {
+        List<ActiveOfferReview> safeOffers = offers == null ? Collections.emptyList() : offers;
+        StringBuilder text = new StringBuilder();
+        if (safeOffers.isEmpty())
+        {
+            text.append("No active GE offers detected.\\n")
+                .append("Open offers are reviewed from your live RuneLite client state.");
+        }
+        else
+        {
+            for (ActiveOfferReview offer : safeOffers)
+            {
+                text.append("GE slot ").append(offer.getSlot() + 1)
+                    .append(" | ").append(offer.getSide())
+                    .append(" | ").append(offer.getItemName()).append("\\n")
+                    .append("  Offer: ").append(formatPrice(offer.getOfferPrice()))
+                    .append(" | filled ").append(offer.getFilledQuantity())
+                    .append("/").append(offer.getTotalQuantity()).append("\\n")
+                    .append("  Review: ").append(offer.getAdvice().getExplanation()).append("\\n\\n");
+            }
+            text.append("Read-only advice. Prices are completed-trade references, not live GE order-book quotes.");
+        }
+        final String rendered = text.toString();
+        SwingUtilities.invokeLater(() ->
+        {
+            offersOutput.setText(rendered);
+            offersOutput.setCaretPosition(0);
+        });
     }
 
     public void showRecentFills(List<GeFillTracker.FillDelta> fills, Map<Integer, ItemMetadata> metadata)
