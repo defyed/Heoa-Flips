@@ -41,9 +41,12 @@ public final class ProfitLossTracker
             int matched = Math.min(remaining, lot.quantity);
             long cost = matched == lot.quantity ? lot.totalCostGp
                 : (lot.totalCostGp / lot.quantity) * matched;
-            long proceeds = matched == remaining ? proceedsRemaining
+            long grossProceeds = matched == remaining ? proceedsRemaining
                 : (proceedsRemaining / remaining) * matched;
-            realizedNetGp = safeAdd(realizedNetGp, proceeds - cost);
+            long averageSalePrice = grossProceeds / matched;
+            long tax = safeMultiply(MarketMath.calculateTax(averageSalePrice), matched);
+            long netProceeds = Math.max(0L, grossProceeds - tax);
+            realizedNetGp = safeAdd(realizedNetGp, netProceeds - cost);
             lot.quantity -= matched;
             lot.totalCostGp -= cost;
             remaining -= matched;
