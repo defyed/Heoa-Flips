@@ -257,6 +257,7 @@ public class HeoaFlipsPlugin extends Plugin
         {
             lastOwnedUiUpdateMillis = now;
             refreshOwnedItemReviews();
+            refreshCapitalSnapshot();
         }
     }
 
@@ -323,6 +324,7 @@ public class HeoaFlipsPlugin extends Plugin
         }
         ownedContainersSeeded = inventory != null || equipment != null;
         refreshOwnedItemReviews();
+        refreshCapitalSnapshot();
     }
 
     @Subscribe
@@ -348,6 +350,7 @@ public class HeoaFlipsPlugin extends Plugin
             updateOwnedContainer(OwnedItemTracker.Kind.BANK, event.getItemContainer().getItems());
         }
         refreshOwnedItemReviews();
+        refreshCapitalSnapshot();
     }
 
     @Subscribe
@@ -386,6 +389,29 @@ public class HeoaFlipsPlugin extends Plugin
     }
 
 
+
+    private void refreshCapitalSnapshot()
+    {
+        HeoaFlipsPanel currentPanel = panel;
+        if (currentPanel == null || client.getGameState() != GameState.LOGGED_IN)
+        {
+            return;
+        }
+        long availableGp = Math.max(0, ownedItemTracker.getCombinedQuantities().getOrDefault(995, 0));
+        int freeSlots = 0;
+        GrandExchangeOffer[] offers = client.getGrandExchangeOffers();
+        if (offers != null)
+        {
+            for (GrandExchangeOffer offer : offers)
+            {
+                if (offer == null || offer.getState() == GrandExchangeOfferState.EMPTY)
+                {
+                    freeSlots++;
+                }
+            }
+        }
+        currentPanel.setCapitalSnapshot(availableGp, freeSlots, ownedItemTracker.hasBankSnapshot());
+    }
 
     private void ensureLedgerLoaded()
     {
