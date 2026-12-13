@@ -123,6 +123,7 @@ public class HeoaFlipsPlugin extends Plugin
     private volatile QuickSetTrade activeQuickSetTrade;
     private int preparedSearchItemId = -1;
     private volatile QuickEntryField quickEntryField = QuickEntryField.NONE;
+    private volatile boolean quantityPastedForCurrentTrade;
     private GeRecommendationOverlay geRecommendationOverlay;
     private final Map<Integer, String> activeOfferIdentities = new java.util.HashMap<>();
     private final Map<Integer, Long> activeOfferFirstSeenMillis = new java.util.HashMap<>();
@@ -156,7 +157,8 @@ public class HeoaFlipsPlugin extends Plugin
     @Override
     protected void startUp()
     {
-        geRecommendationOverlay = new GeRecommendationOverlay(client, () -> activeQuickSetTrade);
+        geRecommendationOverlay = new GeRecommendationOverlay(client, () -> activeQuickSetTrade,
+            () -> quickEntryField.name(), () -> quantityPastedForCurrentTrade);
         keyManager.registerKeyListener(quickEntryKeyListener);
         overlayManager.add(geRecommendationOverlay);
         fillTracker.clear();
@@ -196,6 +198,7 @@ public class HeoaFlipsPlugin extends Plugin
                 || activeQuickSetTrade.getItemId() != trade.getItemId())
             {
                 preparedSearchItemId = -1;
+                quantityPastedForCurrentTrade = false;
             }
             activeQuickSetTrade = trade;
             quickEntryField = QuickEntryField.NONE;
@@ -319,6 +322,10 @@ public class HeoaFlipsPlugin extends Plugin
             robot.keyPress(KeyEvent.VK_V);
             robot.keyRelease(KeyEvent.VK_V);
             robot.keyRelease(modifierKey);
+            if (requestedField == QuickEntryField.QUANTITY)
+            {
+                quantityPastedForCurrentTrade = true;
+            }
             if (currentPanel != null)
             {
                 currentPanel.setSecondaryStatus("Pasted AI " + requestedField.name().toLowerCase(java.util.Locale.ROOT)
